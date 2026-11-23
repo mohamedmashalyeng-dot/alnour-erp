@@ -52,12 +52,12 @@ APP_ENV=production
 APP_DEBUG=false
 APP_URL=https://erp.example.com
 APP_KEY=            # php artisan key:generate --show (run locally, paste the value)
-APP_TIMEZONE=Asia/Riyadh   # set once before go-live; do not change after data exists
+APP_TIMEZONE=Africa/Cairo  # set once before go-live; do not change after data exists
 DB_DATABASE / DB_USERNAME / DB_PASSWORD   # from hPanel
 SESSION_SECURE_COOKIE=true
 SESSION_ENCRYPT=true
 QUEUE_CONNECTION=sync
-ERP_CURRENCY=SAR  ERP_CURRENCY_DECIMALS=2  ERP_CURRENCY_SYMBOL="ر.س"
+ERP_CURRENCY=EGP  ERP_CURRENCY_DECIMALS=2  ERP_CURRENCY_SYMBOL="ج.م"
 ```
 
 Set file permissions to `600` for `.env` and `775` for `storage/` and `bootstrap/cache/`.

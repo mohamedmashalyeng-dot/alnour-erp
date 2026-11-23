@@ -24,11 +24,22 @@
 @endphp
 
 @section('content')
-    {{-- Hero --}}
-    <section class="brand-backdrop relative overflow-hidden text-white">
+    @php $campaign = $site->get('intro_enabled') && filled($site->get('intro_lens_left')); @endphp
+    {{-- Hero. With an active offer, real-time 3D sunglasses are thrown across it (resources/js/glasses3d.js):
+         normal speed while tumbling, slow motion only while the lenses show the offer, over the visual box. --}}
+    <section class="brand-backdrop relative overflow-hidden text-white"
+             @if ($campaign) data-campaign data-left="{{ $site->get('intro_lens_left') }}" data-right="{{ $site->get('intro_lens_right') }}" @endif>
         <div class="site-container relative grid items-center gap-12 py-16 sm:py-20 lg:grid-cols-2 lg:py-28">
             <div>
-                <span class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm text-brand-300 ring-1 ring-white/15"><x-icon name="sparkles" class="size-4" />{{ $site->get('tagline') ?: $site->companyName() }}</span>
+                @if ($campaign)
+                    <a href="{{ route('shop.products') }}" class="offer-pill">
+                        <span class="offer-pill-tag" dir="ltr">{{ $site->get('intro_lens_left') }} · {{ $site->get('intro_lens_right') }}</span>
+                        <span>{{ $site->get('intro_caption') ?: __('Shop the offers') }}</span>
+                        <x-icon name="{{ app()->getLocale() === 'ar' ? 'chevron-left' : 'chevron-right' }}" class="size-4" />
+                    </a>
+                @else
+                    <span class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm text-brand-300 ring-1 ring-white/15"><x-icon name="sparkles" class="size-4" />{{ $site->get('tagline') ?: $site->companyName() }}</span>
+                @endif
                 <h1 class="mt-5 text-3xl leading-tight font-bold sm:text-4xl lg:text-5xl lg:leading-tight">{{ $site->get('hero_title') }}</h1>
                 @if ($site->get('hero_subtitle'))<p class="mt-5 max-w-xl text-lg text-slate-300">{{ $site->get('hero_subtitle') }}</p>@endif
                 <div class="mt-8 flex flex-wrap gap-3">
@@ -45,12 +56,12 @@
             {{-- Visual: featured product photo, or a brand illustration --}}
             <div class="relative mx-auto w-full max-w-md lg:max-w-none">
                 <div class="absolute inset-6 rounded-full bg-brand-500/25 blur-3xl"></div>
-                <div class="relative aspect-square rounded-[2.5rem] bg-gradient-to-br from-white/10 to-white/[0.02] p-8 ring-1 ring-white/15 backdrop-blur">
+                <div class="relative aspect-[4/3] rounded-[2.5rem] bg-gradient-to-br from-white/10 to-white/[0.02] p-8 ring-1 ring-white/15 backdrop-blur sm:aspect-square" data-hero-target>
                     @php $heroProduct = $featured->first(fn ($p) => $p->primaryImage); @endphp
                     @if ($heroProduct)
-                        <img src="{{ $heroProduct->primaryImage->url() }}" alt="{{ $heroProduct->displayName() }}" class="size-full object-contain drop-shadow-2xl">
+                        <img src="{{ $heroProduct->primaryImage->url() }}" alt="{{ $heroProduct->displayName() }}" class="hero-art size-full object-contain drop-shadow-2xl">
                     @else
-                        <svg viewBox="0 0 240 120" class="size-full text-brand-500" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" aria-hidden="true">
+                        <svg viewBox="0 0 240 120" class="hero-art size-full text-brand-500" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" aria-hidden="true">
                             <circle cx="62" cy="64" r="40" /><circle cx="178" cy="64" r="40" /><path d="M102 60c10-10 26-10 36 0" /><path d="M22 58 8 36M218 58l14-22" />
                             <path d="M44 50a22 22 0 0 1 18-8" stroke="white" stroke-opacity=".5" stroke-width="4" /><path d="M160 50a22 22 0 0 1 18-8" stroke="white" stroke-opacity=".5" stroke-width="4" />
                         </svg>
@@ -62,7 +73,9 @@
                 </div>
             </div>
         </div>
+        @if ($campaign)<div class="hero-3d" data-campaign-stage aria-hidden="true"></div>@endif
     </section>
+
 
     {{-- Shop by type --}}
     @if ($facets['types']->isNotEmpty())

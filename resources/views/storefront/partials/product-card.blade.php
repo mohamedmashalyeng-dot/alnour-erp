@@ -8,7 +8,7 @@
     <a href="{{ $url }}" class="block" aria-label="{{ $product->displayName() }}">
         <div class="product-card-media">
             @if ($product->primaryImage)
-                <img src="{{ $product->primaryImage->url() }}" alt="{{ $product->displayName() }}" loading="lazy" class="size-full object-contain p-4 transition duration-500 group-hover:scale-105">
+                <img src="{{ $product->primaryImage->url() }}" alt="{{ $product->displayName() }}" loading="lazy" class="size-full object-cover transition duration-500 group-hover:scale-105">
             @else
                 <x-icon name="{{ $product->product_type?->value === 'sunglasses' ? 'sun' : 'eyeglasses' }}" class="size-16 text-slate-300" />
             @endif
@@ -25,7 +25,7 @@
             <h3 class="mt-1 line-clamp-2 min-h-[2.75rem] font-semibold leading-snug text-ink-900">{{ $product->displayName() }}</h3>
             <div class="mt-3 flex items-center justify-between">
                 @if ($site->showPrices())
-                    <span class="text-lg font-bold text-ink-900">{{ money($product->selling_price) }}</span>
+                    <span class="text-lg font-bold text-ink-900">{{ price($product->selling_price) }}</span>
                 @else
                     <span class="text-sm font-semibold text-brand-700">{{ __('Ask for price') }}</span>
                 @endif

@@ -57,7 +57,7 @@ class WebsiteTest extends TestCase
 
         $this->get(route('shop.product', ['product' => $p->id]))->assertRedirect(StorefrontController::url($p));
         $this->get(StorefrontController::url($p))->assertOk()
-            ->assertSee(money(99900))->assertDontSee(money(12345));
+            ->assertSee(price(99900))->assertDontSee('123.45');
     }
 
     public function test_filters_and_stock_availability(): void
@@ -153,6 +153,20 @@ class WebsiteTest extends TestCase
 
         $this->actingAsSuperAdmin();
         $this->get(route('shop.home'))->assertOk();
+    }
+
+    public function test_home_offer_banner_shows_campaign_text_and_can_be_turned_off(): void
+    {
+        $settings = app(Settings::class);
+        $settings->set('website_intro_lens_left', 'BLACK FRIDAY');
+        $settings->set('website_intro_lens_right', '20%');
+
+        $this->get(route('shop.home'))->assertOk()->assertSee('data-campaign ', false)
+            ->assertSee('data-left="BLACK FRIDAY"', false)->assertSee('data-right="20%"', false);
+        $this->get(route('shop.products'))->assertOk()->assertDontSee('data-campaign ', false);
+
+        $settings->set('website_intro_enabled', false);
+        $this->get(route('shop.home'))->assertOk()->assertDontSee('data-campaign ', false);
     }
 
     public function test_whatsapp_numbers_are_normalised(): void

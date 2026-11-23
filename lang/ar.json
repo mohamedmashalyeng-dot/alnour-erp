@@ -1754,5 +1754,13 @@
     "Show all products": "عرض كل المنتجات",
     "Website": "الموقع الإلكتروني",
     "{1} One new request from the website|[2,*] :count new requests from the website": "{1} طلب جديد من الموقع|[2,*] :count طلبات جديدة من الموقع",
-    "In stock": "متوفر"
+    "In stock": "متوفر",
+    "Shop the offers": "تسوق العروض",
+    "Preview": "معاينة",
+    "First lens text": "نص العدسة الأولى",
+    "Second lens text": "نص العدسة الثانية",
+    "Offer line under the glasses": "سطر العرض تحت النظارة",
+    "Offer: thrown 3D glasses": "العرض: نضارة 3D طايرة",
+    "Show the offer on the home page": "إظهار العرض في الصفحة الرئيسية",
+    "Open 3D sunglasses are thrown across the top of the home page and slow down only when your offer shows on the lenses. Turn it off when the offer ends.": "نضارة شمس 3D مفتوحة تتحدف فوق أول الصفحة الرئيسية، وتبطّأ (سلو موشن) بس لما العرض يظهر على العدسات. اقفلها لما العرض يخلص."
 }

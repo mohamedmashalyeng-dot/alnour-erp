@@ -12,7 +12,7 @@ class WebsiteSettings extends Component
 {
     public array $form = [];
 
-    private const BOOLEANS = ['website_enabled', 'website_show_prices', 'website_show_stock'];
+    private const BOOLEANS = ['website_enabled', 'website_show_prices', 'website_show_stock', 'website_intro_enabled'];
 
     public function mount(Settings $settings): void
     {
@@ -41,7 +41,12 @@ class WebsiteSettings extends Component
             'form.website_facebook' => $url,
             'form.website_instagram' => $url,
             'form.website_tiktok' => $url,
+            'form.website_intro_enabled' => ['boolean'],
+            'form.website_intro_lens_left' => ['required_if:form.website_intro_enabled,true', 'nullable', 'string', 'max:24'],
+            'form.website_intro_lens_right' => ['required_if:form.website_intro_enabled,true', 'nullable', 'string', 'max:12'],
+            'form.website_intro_caption' => ['nullable', 'string', 'max:120'],
         ], [], [
+            'form.website_intro_lens_left' => __('First lens text'), 'form.website_intro_lens_right' => __('Second lens text'),
             'form.website_hero_title' => __('Main headline'),
             'form.website_facebook' => 'Facebook', 'form.website_instagram' => 'Instagram', 'form.website_tiktok' => 'TikTok',
             'form.website_phone' => __('Phone'), 'form.website_whatsapp' => __('WhatsApp number'),

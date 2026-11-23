@@ -64,7 +64,7 @@
         <div data-gallery>
             <div class="relative flex aspect-square items-center justify-center overflow-hidden rounded-[2rem] bg-slate-50 ring-1 ring-slate-100">
                 @if ($images->isNotEmpty())
-                    <img src="{{ $images->first()->url() }}" alt="{{ $product->displayName() }}" class="size-full object-contain p-8" data-gallery-main>
+                    <img src="{{ $images->first()->url() }}" alt="{{ $product->displayName() }}" class="size-full object-cover" data-gallery-main>
                 @else
                     <x-icon name="{{ $product->product_type?->value === 'sunglasses' ? 'sun' : 'eyeglasses' }}" class="size-32 text-slate-300" />
                 @endif
@@ -75,7 +75,7 @@
                     @foreach ($images as $img)
                         <button type="button" data-gallery-thumb="{{ $img->url() }}" aria-label="{{ __('Photo :n', ['n' => $loop->iteration]) }}"
                                 @class(['aspect-square overflow-hidden rounded-2xl bg-slate-50 ring-2 transition hover:ring-brand-300', 'ring-brand-500' => $loop->first, 'ring-transparent' => ! $loop->first])>
-                            <img src="{{ $img->url() }}" alt="" class="size-full object-contain p-2" loading="lazy">
+                            <img src="{{ $img->url() }}" alt="" class="size-full object-cover" loading="lazy">
                         </button>
                     @endforeach
                 </div>
@@ -90,7 +90,7 @@
 
             <div class="mt-6 flex flex-wrap items-center gap-4">
                 @if ($site->showPrices())
-                    <span class="text-3xl font-bold text-ink-900">{{ money($product->selling_price) }}</span>
+                    <span class="text-3xl font-bold text-ink-900">{{ price($product->selling_price) }}</span>
                 @else
                     <span class="text-xl font-semibold text-brand-700">{{ __('Ask for price') }}</span>
                 @endif

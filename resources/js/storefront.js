@@ -1,5 +1,23 @@
 // Public website: tiny vanilla helpers (no Livewire/Alpine on public pages).
 
+// Home hero offer: real-time 3D sunglasses thrown across the hero. three.js is only downloaded on the
+// home page when WebGL is available; otherwise the hero keeps its normal artwork.
+const campaign = document.querySelector('[data-campaign]');
+if (campaign) {
+    const canvasOk = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
+    if (canvasOk) {
+        const stage = campaign.querySelector('[data-campaign-stage]');
+        const start = () => import('./glasses3d.js').then(({ mount }) => mount(stage, {
+            left: campaign.dataset.left, right: campaign.dataset.right,
+            reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+            target: campaign.querySelector('[data-hero-target]'),
+        })).then(() => campaign.classList.add('campaign-ready')).catch(() => {});
+        // start loading as the banner approaches the viewport
+        const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); start(); } }, { rootMargin: '300px' });
+        io.observe(campaign);
+    }
+}
+
 // Mobile menu
 const toggle = document.querySelector('[data-menu-toggle]');
 const menu = document.querySelector('[data-menu]');

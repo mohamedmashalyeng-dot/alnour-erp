@@ -83,6 +83,37 @@
                 @endforeach
             </section>
 
+            <section class="card card-body space-y-4">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="font-semibold">{{ __('Offer: thrown 3D glasses') }}</h2>
+                    <a href="{{ route('shop.home') }}" target="_blank" rel="noopener" class="text-sm font-semibold text-brand-700 hover:underline">{{ __('Preview') }}</a>
+                </div>
+                <label class="flex cursor-pointer items-start gap-3">
+                    <input type="checkbox" wire:model.live="form.website_intro_enabled" class="mt-1">
+                    <span><span class="block text-sm font-semibold text-slate-800">{{ __('Show the offer on the home page') }}</span>
+                        <span class="block text-xs text-slate-500">{{ __('Open 3D sunglasses are thrown across the top of the home page and slow down only when your offer shows on the lenses. Turn it off when the offer ends.') }}</span></span>
+                </label>
+                @if ($form['website_intro_enabled'])
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="form-label" for="ws-lens1">{{ __('First lens text') }}</label>
+                            <input id="ws-lens1" wire:model="form.website_intro_lens_left" class="form-input" dir="ltr" maxlength="24">
+                            @error('form.website_intro_lens_left') <p class="form-error">{{ $message }}</p> @enderror
+                        </div>
+                        <div>
+                            <label class="form-label" for="ws-lens2">{{ __('Second lens text') }}</label>
+                            <input id="ws-lens2" wire:model="form.website_intro_lens_right" class="form-input" dir="ltr" maxlength="12">
+                            @error('form.website_intro_lens_right') <p class="form-error">{{ $message }}</p> @enderror
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label" for="ws-cap">{{ __('Offer line under the glasses') }}</label>
+                        <input id="ws-cap" wire:model="form.website_intro_caption" class="form-input" maxlength="120">
+                        @error('form.website_intro_caption') <p class="form-error">{{ $message }}</p> @enderror
+                    </div>
+                @endif
+            </section>
+
             <section class="card card-body space-y-2 text-sm text-slate-600">
                 <h2 class="font-semibold text-slate-900">{{ __('Connected to the system') }}</h2>
                 <p>{{ __('Products, photos, prices and stock are read live from the system.') }}</p>

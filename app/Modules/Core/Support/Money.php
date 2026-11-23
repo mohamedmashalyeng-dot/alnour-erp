@@ -75,7 +75,7 @@ final class Money
     }
 
     /**
-     * Minor units -> formatted display string ("1,250.50 ر.س").
+     * Minor units -> formatted display string ("1,250.50 ج.م").
      */
     public static function format(int $minor, bool $withSymbol = true): string
     {

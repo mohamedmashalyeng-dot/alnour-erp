@@ -19,6 +19,7 @@ class WebsiteService
         'website_hero_title', 'website_hero_subtitle', 'website_about', 'website_tagline', 'website_hours',
         'website_phone', 'website_whatsapp', 'website_whatsapp_country_code',
         'website_facebook', 'website_instagram', 'website_tiktok',
+        'website_intro_enabled', 'website_intro_lens_left', 'website_intro_lens_right', 'website_intro_caption',
     ];
 
     public function __construct(private AuditLogger $audit, private Settings $settings) {}

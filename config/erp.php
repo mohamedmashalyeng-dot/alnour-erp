@@ -2,10 +2,10 @@
 
 return [
     'currency' => [
-        'code' => env('ERP_CURRENCY', 'SAR'),
+        'code' => env('ERP_CURRENCY', 'EGP'),
         // Number of minor-unit decimals (2 for SAR/AED/EGP/USD, 3 for KWD/JOD/BHD/OMR).
         'decimals' => (int) env('ERP_CURRENCY_DECIMALS', 2),
-        'symbol' => env('ERP_CURRENCY_SYMBOL', 'ر.س'),
+        'symbol' => env('ERP_CURRENCY_SYMBOL', 'ج.م'),
     ],
 
     'locales' => ['ar', 'en'],
@@ -84,6 +84,11 @@ return [
         'website_facebook' => '',
         'website_instagram' => '',
         'website_tiktok' => '',
+        // Cinematic intro on the home page (campaign banner)
+        'website_intro_enabled' => true,
+        'website_intro_lens_left' => 'BLACK FRIDAY',
+        'website_intro_lens_right' => '20%',
+        'website_intro_caption' => 'عروض البلاك فرايداي — خصم 20%',
     ],
 
     // Public website routing. With WEBSITE_DOMAIN set (e.g. alnouroptical.com) the site is served at that

@@ -17,3 +17,18 @@ if (! function_exists('money_input')) {
         return Money::toDecimal((int) $minor);
     }
 }
+
+if (! function_exists('price')) {
+    /** Customer-facing price: like money(), but whole amounts drop the zero fraction ("750 ج.م"). */
+    function price(?int $minor): string
+    {
+        $decimals = (int) config('erp.currency.decimals', 2);
+        $whole = $decimals === 0 || ((int) $minor) % (10 ** $decimals) === 0;
+        if (! $whole) {
+            return money($minor);
+        }
+        $parts = explode('.', Money::format((int) $minor, false));
+
+        return $parts[0].' '.config('erp.currency.symbol');
+    }
+}
