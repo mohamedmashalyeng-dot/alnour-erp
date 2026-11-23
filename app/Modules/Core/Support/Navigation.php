@@ -40,6 +40,7 @@ class Navigation
                 ['route' => 'reports.executive', 'icon' => 'chart', 'label' => 'Executive dashboard', 'can' => 'reports.advanced'],
                 ['route' => 'reports.center', 'icon' => 'clipboard', 'label' => 'Report center', 'can' => 'reports.advanced'],
                 ['route' => 'reports.insights', 'icon' => 'star', 'label' => 'Business insights', 'can' => 'ai.insights'],
+                ['route' => 'archive.index', 'icon' => 'archive', 'label' => 'Archive', 'can' => 'archive.view'],
             ]],
             ['section' => 'Finance', 'key' => 'finance', 'items' => [
                 ['route' => 'accounting.dashboard', 'icon' => 'chart', 'label' => 'Financial dashboard', 'can' => 'accounting.view'],

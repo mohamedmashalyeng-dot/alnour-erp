@@ -108,6 +108,8 @@ final class Permissions
         // Public website
         'website.manage' => 'website',
         'website.inquiries' => 'website',
+        // History imported from the old Excel workbooks (read-only)
+        'archive.view' => 'reports',
     ];
 
     /** @var array<string, list<string>> role => permissions ('*' = all) */
@@ -126,7 +128,7 @@ final class Permissions
             'reports.advanced', 'ai.insights', 'sync.review',
             'hr.view', 'hr.manage', 'hr.self',
             'prescriptions.view', 'warranty.view', 'warranty.claims', 'warranty.decide', 'repairs.view', 'repairs.manage', 'loyalty.view',
-            'website.manage', 'website.inquiries',
+            'website.manage', 'website.inquiries', 'archive.view',
         ],
         'inventory-clerk' => [
             'dashboard.view', 'products.view', 'products.print-labels',
@@ -141,11 +143,11 @@ final class Permissions
             'returns.create', 'payments.record', 'cash.shift',
             'hr.self',
             'prescriptions.view', 'warranty.view', 'warranty.claims', 'repairs.view', 'repairs.manage', 'loyalty.view',
-            'website.inquiries',
+            'website.inquiries', 'archive.view',
         ],
         'optometrist' => [
             'dashboard.view', 'products.view', 'inventory.view', 'customers.view', 'customers.manage',
-            'prescriptions.view', 'prescriptions.manage', 'warranty.view', 'repairs.view', 'loyalty.view', 'hr.self',
+            'prescriptions.view', 'prescriptions.manage', 'warranty.view', 'repairs.view', 'loyalty.view', 'hr.self', 'archive.view',
         ],
         'accountant' => [
             'dashboard.view', 'branches.view', 'branches.access-all', 'products.view', 'products.view-cost', 'inventory.view', 'inventory.view-movements',
@@ -154,7 +156,7 @@ final class Permissions
             'accounting.view', 'accounting.journal.create', 'accounting.journal.post', 'accounting.accounts.manage', 'accounting.close-period',
             'reports.statements', 'cash.view', 'cash.manage', 'bank.manage', 'bank.reconcile', 'expenses.view', 'expenses.create', 'expenses.approve',
             'payroll.view', 'payroll.manage', 'reports.advanced', 'ai.insights',
-            'hr.view', 'hr.sensitive', 'hr.self',
+            'hr.view', 'hr.sensitive', 'hr.self', 'archive.view',
         ],
     ];
 

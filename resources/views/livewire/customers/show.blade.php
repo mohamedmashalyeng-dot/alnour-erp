@@ -17,8 +17,29 @@
             <div class="flex gap-2 border-b border-slate-200 p-3">
                 <button wire:click="$set('tab', 'invoices')" @class(['btn-primary btn-sm' => $tab === 'invoices', 'btn-secondary btn-sm' => $tab !== 'invoices'])>{{ __('Purchase history') }}</button>
                 @if ($canFinance)<button wire:click="$set('tab', 'statement')" @class(['btn-primary btn-sm' => $tab === 'statement', 'btn-secondary btn-sm' => $tab !== 'statement'])>{{ __('Statement') }}</button>@endif
+                @if ($legacyCount > 0)<button wire:click="$set('tab', 'legacy')" @class(['btn-primary btn-sm' => $tab === 'legacy', 'btn-secondary btn-sm' => $tab !== 'legacy'])>{{ __('Old history') }} <span class="opacity-70">{{ $legacyCount }}</span></button>@endif
             </div>
-            @if ($tab === 'statement' && $statement)
+            @if ($tab === 'legacy' && $legacy)
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead><tr><th>{{ __('Date') }}</th><th>{{ __('Branch') }}</th><th>{{ __('Invoice') }}</th><th>{{ __('Operation') }}</th><th>{{ __('Frame code') }}</th><th>{{ __('Lenses') }}</th><th>{{ __('Prescription') }}</th><th class="text-end">{{ __('Amount') }}</th></tr></thead>
+                        <tbody class="divide-y divide-slate-100">
+                        @foreach ($legacy as $r)
+                            <tr>
+                                <td class="text-xs" dir="ltr">{{ $r->occurred_on?->toDateString() }}</td>
+                                <td class="text-xs">{{ $r->branch?->displayName() }}</td>
+                                <td class="font-mono text-xs" dir="ltr">{{ $r->reference }}</td>
+                                <td>{{ $r->operation }}</td>
+                                <td class="font-mono text-xs" dir="ltr">{{ $r->frame_code }}</td>
+                                <td class="text-xs">{{ $r->lenses }} {{ $r->lens_quality }}</td>
+                                <td class="font-mono text-xs" dir="ltr">{{ $r->prescription_text }}</td>
+                                <td class="text-end">{{ $r->amount !== null ? money($r->amount) : '—' }}</td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @elseif ($tab === 'statement' && $statement)
                 @include('livewire.partials.statement-table', ['statement' => $statement, 'debitLabel' => __('Debit'), 'creditLabel' => __('Credit')])
             @else
                 <div class="table-wrap">

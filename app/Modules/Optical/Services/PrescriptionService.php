@@ -69,6 +69,63 @@ class PrescriptionService
         });
     }
 
+    /**
+     * Record a prescription taken from the shop's old Excel invoices. Same clinical ranges and 0.25 steps
+     * as create(), but PD is not required (the sheets never recorded it), one eye may be missing, and a
+     * closed branch is allowed (history). Marked source=legacy_import. Values are in hundredths already.
+     *
+     * @param  array{od_sph:?int, od_cyl:?int, od_axis:?int, os_sph:?int, os_cyl:?int, os_axis:?int, add:?int}  $v
+     */
+    public function importLegacy(Customer $customer, int $branchId, string $examinedOn, array $v, ?string $examiner = null): Prescription
+    {
+        Gate::authorize('prescriptions.manage');
+        Gate::authorize('imports.manage');
+
+        $out = [];
+        foreach (['od', 'os'] as $eye) {
+            foreach (['sph', 'cyl'] as $f) {
+                $x = $v["{$eye}_{$f}"] ?? null;
+                if ($x !== null && ($x < self::RANGES[$f][0] || $x > self::RANGES[$f][1] || ! Diopter::isQuarterStep($x))) {
+                    throw ValidationException::withMessages(["{$eye}_{$f}" => __('Invalid value.')]);
+                }
+                $out["{$eye}_{$f}"] = $x;
+            }
+            $axis = $v["{$eye}_axis"] ?? null;
+            $axis = $axis === 0 ? 180 : $axis;               // 0° and 180° are the same meridian
+            if ($out["{$eye}_cyl"]) {
+                if ($axis === null || $axis < 1 || $axis > 180) {
+                    throw ValidationException::withMessages(["{$eye}_axis" => __('Axis must be a whole number from 1 to 180.')]);
+                }
+            } else {
+                $axis = null;
+            }
+            $out["{$eye}_axis"] = $axis;
+            $add = $v['add'] ?? null;
+            if ($add !== null && ($add < self::RANGES['add'][0] || $add > self::RANGES['add'][1] || ! Diopter::isQuarterStep($add))) {
+                throw ValidationException::withMessages(['add' => __('Invalid value.')]);
+            }
+            $out["{$eye}_add"] = $out["{$eye}_sph"] !== null ? $add : null;
+        }
+        if ($out['od_sph'] === null && $out['os_sph'] === null) {
+            throw ValidationException::withMessages(['od_sph' => __('Sphere is required (use 0.00 for plano).')]);
+        }
+
+        $branch = \App\Modules\Branches\Models\Branch::findOrFail($branchId);
+        $examined = \Illuminate\Support\Carbon::parse($examinedOn);
+
+        return DB::transaction(function () use ($customer, $branch, $examined, $out, $examiner) {
+            $rx = new Prescription($out + [
+                'number' => $this->numbers->next('prescription', $branch->id, $branch->code),
+                'customer_id' => $customer->id, 'branch_id' => $branch->id, 'type' => 'spectacles',
+                'examined_on' => $examined->toDateString(), 'expires_on' => $examined->copy()->addYear()->toDateString(),
+                'examiner_name' => $examiner, 'status' => 'active', 'created_by' => auth()->id(),
+            ]);
+            $rx->forceFill(['source' => 'legacy_import'])->save();
+
+            return $rx;
+        });
+    }
+
     public function void(Prescription $rx, string $reason): Prescription
     {
         Gate::authorize('prescriptions.manage');

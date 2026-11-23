@@ -25,3 +25,7 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Client data workbooks (customer names, phones, prescriptions): never commit
+/Al Nour*.xlsx
+/جرد*.xlsx

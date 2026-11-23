@@ -6,6 +6,7 @@ use App\Modules\Branches\Services\BranchAccess;
 use App\Modules\Core\Support\Money;
 use App\Modules\Customers\Models\Customer;
 use App\Modules\Customers\Services\CustomerLedger;
+use App\Modules\Imports\Models\LegacyRecord;
 use App\Modules\Payments\Enums\PaymentMethod;
 use App\Modules\Payments\Services\PaymentService;
 use App\Modules\Sales\Enums\SaleStatus;
@@ -83,6 +84,11 @@ class CustomerShow extends Component
             'sales' => $sales,
             'statement' => $this->tab === 'statement' && $canFinance ? $ledger->statement($customer) : null,
             'canFinance' => $canFinance,
+            // history imported from the old Excel sheets (read-only)
+            'legacy' => $this->tab === 'legacy' && auth()->user()->can('archive.view')
+                ? LegacyRecord::with('branch:id,name,name_en')->where('customer_id', $customer->id)->orderByDesc('occurred_on')->limit(200)->get()
+                : null,
+            'legacyCount' => auth()->user()->can('archive.view') ? LegacyRecord::where('customer_id', $customer->id)->count() : 0,
         ])->title($customer->name);
     }
 }
