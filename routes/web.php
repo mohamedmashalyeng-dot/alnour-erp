@@ -29,8 +29,11 @@ Route::get('/locale/{locale}', [SessionController::class, 'locale'])->name('loca
 // Public website: the site root "/" (or the root of WEBSITE_DOMAIN when set).
 require __DIR__.'/website.php';
 
-// With WEBSITE_DOMAIN set the site owns that domain's "/" (matched first above); on the ERP domain "/" opens the dashboard.
-Route::redirect('/', '/dashboard');
+// With WEBSITE_DOMAIN set the site owns that domain's "/"; on the ERP domain "/" opens the dashboard.
+// (Only then: without a domain the website's "/" would be overwritten by this route.)
+if (config('erp.website.domain')) {
+    Route::redirect('/', '/dashboard');
+}
 
 // The ERP lives under /dashboard: /dashboard/login, /dashboard, /dashboard/products, ...
 Route::prefix('dashboard')->group(function () {
