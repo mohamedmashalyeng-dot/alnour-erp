@@ -26,9 +26,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/locale/{locale}', [SessionController::class, 'locale'])->name('locale');
 
-// Public website (registered first so a WEBSITE_DOMAIN root wins over the dashboard's "/").
+// Public website: the site root "/" (or the root of WEBSITE_DOMAIN when set).
 require __DIR__.'/website.php';
 
+// The ERP lives under /dashboard: /dashboard/login, /dashboard, /dashboard/products, ...
+Route::prefix('dashboard')->group(function () {
 Route::middleware('guest')->group(function () {
     Route::get('/login', Login::class)->name('login');
 });
@@ -88,4 +90,5 @@ Route::middleware('auth')->group(function () {
 
     // Public website — dashboard side
     require __DIR__.'/website-admin.php';
+});
 });

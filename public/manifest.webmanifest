@@ -4,7 +4,7 @@
     "description": "Eyewear retail ERP — point of sale works offline",
     "lang": "ar",
     "dir": "rtl",
-    "start_url": "/pos/offline",
+    "start_url": "/dashboard/pos/offline",
     "scope": "/",
     "display": "standalone",
     "background_color": "#14171c",

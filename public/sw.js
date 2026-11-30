@@ -1,10 +1,10 @@
 /* Eyewear ERP service worker.
  * - /build/* (hashed, immutable assets): cache-first.
- * - /pos/offline page: network-first, falls back to the cached copy when offline.
+ * - /dashboard/pos/offline page: network-first, falls back to the cached copy when offline.
  * - other page navigations: network, falling back to /offline.html when offline.
  * - API calls (bootstrap/sync) and every non-GET request are never cached.
  */
-const VERSION = 'erp-v1';
+const VERSION = 'erp-v2';
 const SHELL = `${VERSION}-shell`;
 const ASSETS = `${VERSION}-assets`;
 
@@ -24,7 +24,7 @@ self.addEventListener('fetch', (event) => {
     const req = event.request;
     const url = new URL(req.url);
     if (req.method !== 'GET' || url.origin !== self.location.origin) return;
-    if (url.pathname.startsWith('/pos/offline/')) return; // live data: never cached by the SW
+    if (url.pathname.startsWith('/dashboard/pos/offline/')) return; // live data: never cached by the SW
 
     if (url.pathname.startsWith('/build/') || url.pathname.startsWith('/images/')) {
         event.respondWith(caches.open(ASSETS).then(async (cache) => {
@@ -38,12 +38,12 @@ self.addEventListener('fetch', (event) => {
     }
 
     if (req.mode === 'navigate') {
-        if (url.pathname === '/pos/offline') {
+        if (url.pathname === '/dashboard/pos/offline') {
             event.respondWith(fetch(req).then((res) => {
                 // Only cache the real page (not a redirect to the login screen).
-                if (res.ok && !res.redirected) caches.open(SHELL).then((c) => c.put('/pos/offline', res.clone()));
+                if (res.ok && !res.redirected) caches.open(SHELL).then((c) => c.put('/dashboard/pos/offline', res.clone()));
                 return res;
-            }).catch(() => caches.match('/pos/offline').then((r) => r || caches.match('/offline.html'))));
+            }).catch(() => caches.match('/dashboard/pos/offline').then((r) => r || caches.match('/offline.html'))));
             return;
         }
         event.respondWith(fetch(req).catch(() => caches.match('/offline.html')));

@@ -2,14 +2,14 @@
 
 /*
 | Public website (product showcase). No login. Served at the root of WEBSITE_DOMAIN when it is set,
-| otherwise under /{WEBSITE_PREFIX} (default /shop) on the ERP domain.
+| otherwise under /{WEBSITE_PREFIX} (default: the root "/"). The ERP itself is under /dashboard.
 */
 
 use App\Modules\Website\Http\StorefrontController;
 use Illuminate\Support\Facades\Route;
 
 $domain = config('erp.website.domain');
-$group = $domain ? Route::domain($domain) : Route::prefix(config('erp.website.prefix', 'shop'));
+$group = $domain ? Route::domain($domain) : Route::prefix((string) config('erp.website.prefix', ''));
 
 $group->name('shop.')->group(function () {
     Route::get('/', [StorefrontController::class, 'home'])->name('home');

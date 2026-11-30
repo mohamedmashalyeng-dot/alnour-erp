@@ -92,10 +92,10 @@ return [
     ],
 
     // Public website routing. With WEBSITE_DOMAIN set (e.g. alnouroptical.com) the site is served at that
-    // domain's root; otherwise it lives under /{prefix} on the ERP domain.
+    // domain's root; otherwise it lives under /{prefix} (default: the site root "/"). The ERP is at /dashboard.
     'website' => [
         'domain' => env('WEBSITE_DOMAIN'),
-        'prefix' => env('WEBSITE_PREFIX', 'shop'),
+        'prefix' => env('WEBSITE_PREFIX', ''),
         'per_page' => 24,
     ],
 ];
