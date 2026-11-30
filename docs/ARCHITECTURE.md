@@ -248,7 +248,7 @@ Payroll integration: when a payroll run is created, `HrService::monthSummary` gi
 
 A product showcase connected live to the ERP catalog, inventory and branches.
 
-* **Routes:** `routes/website.php` (public, no login) and `routes/website-admin.php` (dashboard). With `WEBSITE_DOMAIN` set the site is served at that domain's root; otherwise under `/shop`. Point both domains at the same Laravel app on Hostinger.
+* **Routes:** `routes/website.php` (public, no login) and `routes/website-admin.php` (dashboard). With `WEBSITE_DOMAIN` set the site is served at that domain's root and the ERP domain's `/` redirects to `/dashboard`; otherwise the site is at `/` (or `/{WEBSITE_PREFIX}`). The ERP is always under `/dashboard` (login: `/dashboard/login`). Point both domains at the same Laravel app on Hostinger.
 * **What is public:** only products with `is_active = true` and `show_on_website = true` (never services). `WebsiteCatalog::PUBLIC_COLUMNS` is the column whitelist: purchase/cost prices and suppliers are never selected. Availability = Σ(quantity − reserved) over active branches.
 * **Dashboard:** *Website products* (publish / feature, bulk, "publish all in stock"), *Website settings* (texts, phone, WhatsApp, socials, show prices/stock, site on/off), *Website requests* (orders, eye-exam bookings, questions). Writes go through `WebsiteService` / `InquiryService` with `Gate::authorize` (`website.manage`, `website.inquiries`) and are audited.
 * **Requests:** `website_inquiries`, created by the public form (throttled 5/min per IP, honeypot field, IP stored only as an HMAC). `message` is encrypted. Staff see requests for their branches plus unassigned ones.

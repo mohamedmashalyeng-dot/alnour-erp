@@ -147,7 +147,7 @@ All new migrations are additive (new tables plus new nullable/defaulted columns 
 
 ### LiteSpeed cache / service worker
 
-Hostinger's LiteSpeed cache must not cache the app. If the LiteSpeed Cache is enabled for the domain, exclude everything (the ERP is fully dynamic), or at least `/sw.js`, `/manifest.webmanifest` and `/pos/offline*`. `sw.js` is versioned in its code, and browsers re-check it on every page load.
+Hostinger's LiteSpeed cache must not cache the app. If the LiteSpeed Cache is enabled for the domain, exclude everything (the ERP is fully dynamic), or at least `/sw.js`, `/manifest.webmanifest` and `/dashboard/pos/offline*`. `sw.js` is versioned in its code, and browsers re-check it on every page load.
 
 ## 11. Backups and restore
 
