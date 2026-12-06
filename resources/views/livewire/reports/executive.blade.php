@@ -2,7 +2,7 @@
     <x-page-header :title="__('Executive dashboard')" :subtitle="__('Key figures for the selected period and branches.')">
         <x-slot:actions>
             <a href="{{ route('reports.center') }}" class="btn-secondary">{{ __('Report center') }}</a>
-            @can('ai.insights')<a href="{{ route('reports.insights') }}" class="btn-primary">{{ __('Business insights') }}</a>@endcan
+            @if (auth()->user()->can('ai.insights') && \App\Modules\Core\Support\Features::enabled('ai_insights'))<a href="{{ route('reports.insights') }}" class="btn-primary">{{ __('Business insights') }}</a>@endif
         </x-slot:actions>
     </x-page-header>
     @include('livewire.accounting.partials.filters')

@@ -33,12 +33,15 @@
             </div>
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" wire:model="form.tax_enabled" class="rounded border-slate-300 text-brand-600"> {{ __('Enable tax (VAT)') }}</label>
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" wire:model="form.prices_include_tax" class="rounded border-slate-300 text-brand-600"> {{ __('Selling prices include tax') }}</label>
+            @php $feature = fn (string $f) => \App\Modules\Core\Support\Features::enabled($f); @endphp
+            @if ($feature('finance'))
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" wire:model="form.cash_shift_required" class="rounded border-slate-300 text-brand-600"> {{ __('Cashiers must open a cash shift before taking cash') }}</label>
             <div>
                 <label class="form-label">{{ __('Payment terms (days before a receivable is overdue)') }}</label>
                 <input wire:model="form.payment_terms_days" type="number" min="0" max="365" class="form-input max-w-[8rem]">
                 @error('form.payment_terms_days') <p class="form-error">{{ $message }}</p> @enderror
             </div>
+            @endif
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <label class="form-label">{{ __('Supplier lead time for reorder suggestions (days)') }}</label>
@@ -50,6 +53,7 @@
                     <input wire:model="form.reorder_safety_days" type="number" min="0" max="180" class="form-input max-w-[8rem]">
                     @error('form.reorder_safety_days') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
+                @if ($feature('offline_pos'))
                 <div>
                     <label class="form-label">{{ __('Offline sales that exceed stock') }}</label>
                     <select wire:model="form.offline_oversell_policy" class="form-input">
@@ -63,7 +67,9 @@
                     <input wire:model="form.offline_max_age_days" type="number" min="1" max="30" class="form-input max-w-[8rem]">
                     @error('form.offline_max_age_days') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
+                @endif
             </div>
+            @if ($feature('loyalty'))
             <div class="rounded-lg border border-slate-200 p-3">
                 <label class="mb-3 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" wire:model="form.loyalty_enabled" class="rounded border-slate-300 text-brand-600"> {{ __('Enable the loyalty program') }}</label>
                 <div class="grid gap-3 sm:grid-cols-3">
@@ -73,11 +79,14 @@
                     @endforeach
                 </div>
             </div>
+            @endif
+            @if ($feature('repairs'))
             <div>
                 <label class="form-label">{{ __('Service product used to invoice repairs') }}</label>
                 <select wire:model="form.repair_service_product_id" class="form-input max-w-md"><option value="">—</option>@foreach (\App\Modules\Catalog\Models\Product::where('product_type', 'service')->where('track_stock', false)->orderBy('name')->get(['id', 'name', 'sku']) as $p)<option value="{{ $p->id }}">{{ $p->name }} ({{ $p->sku }})</option>@endforeach</select>
                 @error('form.repair_service_product_id') <p class="form-error">{{ $message }}</p> @enderror
             </div>
+            @endif
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" wire:model="form.walk_in_customer_enabled" class="rounded border-slate-300 text-brand-600"> {{ __('Allow walk-in sales without a registered customer') }}</label>
             <div class="flex justify-end"><button class="btn-primary">{{ __('Save') }}</button></div>
         </form>

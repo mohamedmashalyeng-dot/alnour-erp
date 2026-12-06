@@ -10,6 +10,14 @@ return [
 
     'locales' => ['ar', 'en'],
 
+    // Areas switched off for the current rollout phase (App\Modules\Core\Support\Features):
+    // offline_pos, repairs, warranties, loyalty, ai_insights, finance, hr.
+    // They vanish from the menu and dashboard and their pages answer 404; code and data stay.
+    // Turn one back on by removing it from ERP_DISABLED_FEATURES in .env (empty = everything on).
+    'disabled_features' => array_values(array_filter(array_map('trim', explode(',', (string) env(
+        'ERP_DISABLED_FEATURES', 'offline_pos,repairs,warranties,loyalty,ai_insights,finance,hr'
+    ))))),
+
     'trusted_proxies' => env('TRUSTED_PROXIES'),
 
     // Spreadsheet imports (Phase 5)

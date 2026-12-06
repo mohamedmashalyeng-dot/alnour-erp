@@ -109,7 +109,7 @@ class Navigation
         foreach (self::definition() as $group) {
             $items = [];
             foreach ($group['items'] as $item) {
-                if (! Route::has($item['route'])) {
+                if (! Route::has($item['route']) || ! Features::routeEnabled($item['route'])) {
                     continue;
                 }
                 $allowed = isset($item['canany']) ? $user->canany($item['canany']) : $user->can($item['can']);

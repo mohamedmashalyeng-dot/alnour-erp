@@ -16,6 +16,7 @@
             ['route' => 'purchases.create', 'nav' => 'purchases.index', 'can' => 'purchases.create', 'icon' => 'truck', 'label' => 'New purchase order', 'tone' => 'bg-indigo-100 text-indigo-700'],
             ['route' => 'expenses.create', 'nav' => 'expenses.index', 'can' => 'expenses.create', 'icon' => 'receipt', 'label' => 'New expense', 'tone' => 'bg-rose-100 text-rose-700'],
         ])->filter(fn ($a) => \Illuminate\Support\Facades\Route::has($a['route'])
+            && \App\Modules\Core\Support\Features::routeEnabled($a['route'])
             && (isset($a['canany']) ? $user->canany($a['canany']) : $user->can($a['can']))
             && ! \App\Modules\Core\Support\Navigation::isHidden($user, $a['nav']))->take(8);
     @endphp

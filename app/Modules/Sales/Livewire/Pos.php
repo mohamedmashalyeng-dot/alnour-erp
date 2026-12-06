@@ -6,6 +6,7 @@ use App\Modules\Branches\Services\BranchAccess;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Core\Services\Settings;
 use App\Modules\Core\Services\TaxCalculator;
+use App\Modules\Core\Support\Features;
 use App\Modules\Core\Support\Money;
 use App\Modules\Customers\Models\Customer;
 use App\Modules\Inventory\Models\Inventory;
@@ -437,7 +438,7 @@ class Pos extends Component
             'lastSale' => $this->lastSaleId ? Sale::find($this->lastSaleId) : null,
             'pricesIncludeTax' => app(TaxCalculator::class)->pricesIncludeTax(),
             'taxEnabled' => app(TaxCalculator::class)->enabled(),
-            'needsShift' => $settings->bool('cash_shift_required')
+            'needsShift' => $settings->bool('cash_shift_required') && Features::enabled('finance')
                 && ! app(TreasuryService::class)->openShiftFor((int) auth()->id(), (int) $this->branchId),
         ]);
     }

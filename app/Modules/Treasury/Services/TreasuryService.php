@@ -11,6 +11,7 @@ use App\Modules\Branches\Services\BranchAccess;
 use App\Modules\Core\Services\AuditLogger;
 use App\Modules\Core\Services\DocumentNumberGenerator;
 use App\Modules\Core\Services\Settings;
+use App\Modules\Core\Support\Features;
 use App\Modules\Payments\Enums\PaymentMethod;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Treasury\Models\BankAccount;
@@ -130,7 +131,7 @@ class TreasuryService
                 return ['cash_register_id' => $shift->cash_register_id, 'cash_shift_id' => $shift->id, 'bank_account_id' => null];
             }
             // Offline sales already happened: they are never rejected for a missing shift (cash goes to the default register).
-            if ($party === 'customer' && $direction === Payment::IN && $this->settings->bool('cash_shift_required') && empty($meta['offline'])) {
+            if ($party === 'customer' && $direction === Payment::IN && $this->settings->bool('cash_shift_required') && Features::enabled('finance') && empty($meta['offline'])) {
                 throw ValidationException::withMessages(['payments' => __('Open a cash shift before receiving cash payments.')]);
             }
             $out['cash_register_id'] = $this->defaultRegister($branch->id)->id;

@@ -4,6 +4,7 @@ namespace App\Modules\Optical\Services;
 
 use App\Modules\Core\Services\AuditLogger;
 use App\Modules\Core\Services\Settings;
+use App\Modules\Core\Support\Features;
 use App\Modules\Core\Support\Money;
 use App\Modules\Customers\Models\Customer;
 use App\Modules\Optical\Models\LoyaltyTransaction;
@@ -28,7 +29,7 @@ class LoyaltyService
 
     public function enabled(): bool
     {
-        return $this->settings->bool('loyalty_enabled');
+        return Features::enabled('loyalty') && $this->settings->bool('loyalty_enabled');
     }
 
     /** @return array{name:string, multiplier_bp:int} */
