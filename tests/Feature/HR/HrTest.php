@@ -160,6 +160,9 @@ class HrTest extends TestCase
 
     public function test_leave_balance_overlap_and_segregation_of_duties(): void
     {
+        // The leave dates below are fixed; freeze "today" before they start so the cancel step stays valid.
+        $this->travelTo('2026-11-15 10:00:00');
+
         $mgrUser = User::factory()->create();
         $staffUser = User::factory()->create();
         $e = $this->employee(['name' => 'Staff'], $staffUser);
