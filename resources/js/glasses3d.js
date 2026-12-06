@@ -144,9 +144,9 @@ function buildGlasses(leftLines, rightLines) {
 /**
  * Mount the thrown-glasses scene over `host` (the hero section).
  *
- * The pair is tossed from the bottom-left, flies over the hero in an arc while tumbling at normal speed,
- * and time slows down (bullet-time) only while the lenses face the camera with the offer text, right
- * over `target` (the hero's visual box). Then normal speed again until it leaves on the right.
+ * The pair is tossed once from the bottom-left, tumbles in an arc and lands inside `target` (the hero's
+ * visual box), slowing down so it settles with the lenses facing the camera and showing the offer.
+ * It then stays there, floating gently, and never crosses the hero text.
  */
 export async function mount(container, { left = 'BLACK FRIDAY', right = '20%', reducedMotion = false, target = null } = {}) {
     try { await document.fonts?.load('800 100px Cairo'); } catch {}
@@ -180,23 +180,12 @@ export async function mount(container, { left = 'BLACK FRIDAY', right = '20%', r
     rig.add(pivot);
     scene.add(rig);
 
-    // ---- timing: real time → flight progress, with a bullet-time plateau ----
-    const FLIGHT = 5.0;               // seconds on screen
-    const CYCLE = 9.0;                // flight + pause before the next throw
-    const SLOW = 0.07;                // speed during the slow-motion moment (≈14× slower)
+    // ---- timing: one throw that decelerates into the card, then a gentle idle float ----
+    const LAND = 1.9;                 // seconds from the throw to resting in the card
     const smooth = (a, b, t) => { const x = clamp01((t - a) / (b - a)); return x * x * (3 - 2 * x); };
-    const slowness = (t) => smooth(1.0, 1.45, t) * (1 - smooth(3.45, 3.9, t));   // 1 inside the slow-mo window
-    const N = 1000;
-    const table = new Float32Array(N + 1);
-    for (let i = 1; i <= N; i++) {
-        const t = (i / N) * FLIGHT;
-        table[i] = table[i - 1] + (1 - (1 - SLOW) * slowness(t)) * (FLIGHT / N);
-    }
-    for (let i = 1; i <= N; i++) table[i] /= table[N];
-    const progress = (t) => table[Math.round(clamp01(t / FLIGHT) * N)];
-    const TAU_MID = progress(2.45);   // middle of the slow-mo window: lenses face the camera here
+    const easeOut = (u) => 1 - (1 - u) ** 3;
 
-    // ---- layout: where the slow-mo moment happens (over the hero's visual box) ----
+    // ---- layout: where the pair comes to rest (centre of the hero's visual box) ----
     const Z_PEAK = 2.2;               // the pair comes towards the camera at the top of the arc
     const view = { w: 1, h: 1, peakX: 0, peakY: 0, scale: 1 };
     const halfH = (z) => Math.tan((camera.fov * Math.PI) / 360) * (CAM_Z - z);
@@ -208,40 +197,53 @@ export async function mount(container, { left = 'BLACK FRIDAY', right = '20%', r
         camera.updateProjectionMatrix();
         const hh = halfH(Z_PEAK);
         const hw = hh * camera.aspect;
-        let box = { cx: view.w * 0.5, cy: view.h * 0.5, w: view.w * 0.5 };
+        let box = { cx: view.w * 0.5, cy: view.h * 0.5, w: view.w * 0.5, h: view.h * 0.5 };
         if (target) {
             const r = target.getBoundingClientRect();
             const c = container.getBoundingClientRect();
-            box = { cx: r.left - c.left + r.width / 2, cy: r.top - c.top + r.height / 2, w: r.width };
+            box = { cx: r.left - c.left + r.width / 2, cy: r.top - c.top + r.height / 2, w: r.width, h: r.height };
         }
         view.peakX = ((box.cx / view.w) * 2 - 1) * hw;
         view.peakY = -((box.cy / view.h) * 2 - 1) * hh;
-        // the front of the pair is ~5 units wide: fill the box at the peak
-        view.scale = Math.min(1.6, ((box.w / view.w) * 2 * hw) / 5);
+        // the front of the pair is ~5 units wide and the temples hang ~3 units low: keep it all inside the box
+        const boxW = (box.w / view.w) * 2 * hw;
+        const boxH = (box.h / view.h) * 2 * hh;
+        view.scale = Math.min(1.6, (boxW * 0.68) / 5, (boxH * 0.7) / 3);
     };
     new ResizeObserver(resize).observe(container);
     if (target) new ResizeObserver(resize).observe(target);
     resize();
 
     const pose = (t) => {
-        if (t > FLIGHT) return null;
-        const tau = progress(t);
-        const d = tau - TAU_MID;                           // <0 before the moment, >0 after
-        const calm = slowness(t);                          // 1 during slow motion
-        const hwStart = halfH(0) * camera.aspect;
-        const xStart = -hwStart - 5;
-        const xEnd = hwStart + 5;
-        // horizontal: constant throw speed on each side of the moment (velocity change hides in the slow-mo)
-        const x = d < 0 ? view.peakX + (d / TAU_MID) * (view.peakX - xStart) : view.peakX + (d / (1 - TAU_MID)) * (xEnd - view.peakX);
-        // vertical: a ballistic arc whose top is the slow-mo moment
-        const y = view.peakY - 9 * d * d;
-        const z = Z_PEAK * (1 - Math.min(1, (d / 0.5) ** 2));
-        // tumbling like a thrown object: fast spin around Y plus wobble on X/Z, quietened during slow-mo
-        const wobble = 1 - calm;
-        const ry = 2 * Math.PI * 2.3 * d;
-        const rx = 0.1 + 0.55 * Math.sin(2 * Math.PI * 1.1 * d) * wobble;
-        const rz = -0.6 * Math.sin(2 * Math.PI * 0.9 * d) * wobble - 0.08 * d;
-        return { x, y, z, rx, ry, rz, text: calm };
+        if (t < 0) return null;
+        if (t < LAND) {
+            // the throw: fast at first, then slowing to a stop in the card (d goes from -1 to 0)
+            const d = easeOut(t / LAND) - 1;
+            // off screen on the card's side (left in Arabic, right in English), so it never crosses the text
+            const side = view.peakX <= 0 ? -1 : 1;
+            const xStart = side * (halfH(0) * camera.aspect + 5);
+            const x = view.peakX + -d * (xStart - view.peakX);
+            const y = view.peakY - 6 * d * d;                  // rises from below in an arc
+            const z = Z_PEAK * (1 - d * d);
+            // tumbling like a thrown object, quietening as it lands with the lenses facing the camera
+            const wobble = -d;
+            const ry = 2 * Math.PI * 1.6 * d;
+            const rx = 0.1 + 0.55 * Math.sin(2 * Math.PI * 1.1 * d) * wobble;
+            const rz = -0.6 * Math.sin(2 * Math.PI * 0.9 * d) * wobble;
+            return { x, y, z, rx, ry, rz, text: smooth(LAND * 0.55, LAND, t) };
+        }
+        // resting in the card: a slow float and sway that eases in after the landing
+        const s = t - LAND;
+        const k = smooth(0, 1.5, s);
+        return {
+            x: view.peakX,
+            y: view.peakY + 0.12 * Math.sin(1.3 * s) * k,
+            z: Z_PEAK,
+            rx: 0.1 + 0.05 * Math.sin(0.9 * s) * k,
+            ry: 0.22 * Math.sin(0.6 * s) * k,
+            rz: 0.03 * Math.sin(0.8 * s) * k,
+            text: 1,
+        };
     };
 
     const apply = (p) => {
@@ -267,7 +269,7 @@ export async function mount(container, { left = 'BLACK FRIDAY', right = '20%', r
     let frozen = null;
     const frame = (now) => {
         const elapsed = (now - start) / 1000;
-        const t = frozen ?? (elapsed < 0 ? CYCLE : elapsed % CYCLE);
+        const t = frozen ?? elapsed;
         apply(pose(t));
         renderer.render(scene, camera);
         raf = visible ? requestAnimationFrame(frame) : 0;

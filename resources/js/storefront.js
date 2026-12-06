@@ -1,6 +1,6 @@
 // Public website: tiny vanilla helpers (no Livewire/Alpine on public pages).
 
-// Home hero offer: real-time 3D sunglasses thrown across the hero. three.js is only downloaded on the
+// Home hero offer: real-time 3D sunglasses thrown into the hero card, where they stay. three.js is only downloaded on the
 // home page when WebGL is available; otherwise the hero keeps its normal artwork.
 const campaign = document.querySelector('[data-campaign]');
 if (campaign) {
