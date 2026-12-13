@@ -21,7 +21,9 @@ class Features
         'warranties' => ['optical.warranties', 'optical.warranties.*'],
         'loyalty' => ['optical.loyalty', 'optical.loyalty.*'],
         'ai_insights' => ['reports.insights'],
-        'finance' => ['accounting.*', 'cash.*', 'bank.*', 'expenses.*', 'payroll.*'],
+        'finance' => ['accounting.*', 'cash.*', 'bank.*', 'payroll.*'],
+        // Branch expenses (rent, electricity, in-store...) can be used without the rest of finance.
+        'expenses' => ['expenses.*', 'attachments.show'],
         'hr' => ['hr.*'],
     ];
 

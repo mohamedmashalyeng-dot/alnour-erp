@@ -15,6 +15,8 @@ class AccountResolver
     public const KEYS = [
         'ar' => '1130',
         'card.clearing' => '1125',
+        'instapay.wallet' => '1126',
+        'vodafone_cash.wallet' => '1127',
         'inventory' => '1140',
         'vat.input' => '1150',
         'employee.advances' => '1160',

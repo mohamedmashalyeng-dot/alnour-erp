@@ -69,6 +69,12 @@ class Pos extends Component
 
     public ?int $prescriptionId = null;
 
+    /** The glasses are made to order and handed over later (they then appear on the Deliveries page). */
+    public bool $deliverLater = false;
+
+    /** Date promised to the customer (Y-m-d), only with $deliverLater. */
+    public string $deliveryDueOn = '';
+
     #[Locked]
     public ?int $lastSaleId = null;
 
@@ -170,6 +176,8 @@ class Pos extends Component
         $this->customerId = null;
         $this->redeemPoints = '';
         $this->prescriptionId = null;
+        $this->deliverLater = false;
+        $this->deliveryDueOn = '';
         $this->notes = '';
         $this->resetErrorBag();
         $this->uuid = (string) Str::uuid();
@@ -182,6 +190,14 @@ class Pos extends Component
         $this->authorize('customers.view');
         $this->customerId = Customer::where('is_active', true)->findOrFail($id)->id;
         $this->customerSearch = '';
+    }
+
+    /** Prescription glasses are made in the lab: linking a prescription suggests a later delivery. */
+    public function updatedPrescriptionId($value): void
+    {
+        if ($value) {
+            $this->deliverLater = true;
+        }
     }
 
     public function clearCustomer(): void
@@ -208,7 +224,7 @@ class Pos extends Component
 
     public function addPayment(string $method = 'cash'): void
     {
-        if (! in_array($method, ['cash', 'card', 'bank_transfer'], true)) {
+        if (! in_array($method, PaymentMethod::valuesOf(self::methods()), true)) {
             return;
         }
         $remaining = $this->totals()['total'] - $this->paidTotal();
@@ -219,6 +235,12 @@ class Pos extends Component
             'tendered' => '',
             'sale_return_id' => null,
         ];
+    }
+
+    /** Methods offered as POS buttons (cheques are taken on the invoice page, store credit through "Apply credit"). @return list<PaymentMethod> */
+    public static function methods(): array
+    {
+        return array_values(array_filter(PaymentMethod::tender(), fn (PaymentMethod $m) => $m !== PaymentMethod::Cheque));
     }
 
     public function removePayment(int $i): void
@@ -335,6 +357,8 @@ class Pos extends Component
             'discount' => $this->parseMoney($this->invoiceDiscount, 'invoiceDiscount'),
             'redeem_points' => ctype_digit($this->redeemPoints) ? (int) $this->redeemPoints : null,
             'prescription_id' => $this->prescriptionId,
+            'deliver_later' => $this->deliverLater,
+            'delivery_due_on' => $this->deliverLater && $this->deliveryDueOn !== '' ? $this->deliveryDueOn : null,
             'notes' => $this->notes ?: null,
             'items' => $items,
             'payments' => $payments,
@@ -421,6 +445,7 @@ class Pos extends Component
 
         return view('livewire.sales.pos', [
             'branches' => $access->allowedBranches(),
+            'methods' => self::methods(),
             'results' => $results,
             'stock' => $stock,
             'customers' => $customers,

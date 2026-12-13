@@ -25,16 +25,16 @@ class FeatureSwitchTest extends TestCase
 
     public function test_disabled_features_leave_the_menu_and_their_pages_answer_404(): void
     {
-        $this->disable('finance', 'hr', 'repairs', 'warranties', 'loyalty', 'offline_pos', 'ai_insights');
+        $this->disable('finance', 'expenses', 'hr', 'repairs', 'warranties', 'loyalty', 'offline_pos', 'ai_insights');
         Branch::factory()->create();
         $user = $this->actingAsSuperAdmin();
 
         $routes = collect(Navigation::for($user))->flatMap(fn ($g) => $g['items'])->pluck('route');
-        foreach (['accounting.dashboard', 'cash.index', 'expenses.index', 'payroll.index', 'hr.employees', 'optical.repairs',
+        foreach (['accounting.dashboard', 'cash.index', 'expenses.index', 'expenses.branches', 'payroll.index', 'hr.employees', 'optical.repairs',
             'optical.warranties', 'optical.loyalty', 'pos.offline', 'offline.review', 'reports.insights'] as $gone) {
             $this->assertNotContains($gone, $routes, $gone);
         }
-        foreach (['dashboard', 'pos', 'sales.index', 'products.index', 'optical.prescriptions', 'purchases.index',
+        foreach (['dashboard', 'pos', 'sales.index', 'deliveries.index', 'products.index', 'optical.prescriptions', 'purchases.index',
             'reports.executive', 'archive.index', 'website.inquiries', 'users.index'] as $kept) {
             $this->assertContains($kept, $routes, $kept);
         }
@@ -43,11 +43,29 @@ class FeatureSwitchTest extends TestCase
         $this->get(route('accounting.dashboard'))->assertNotFound();
         $this->get(route('optical.repairs'))->assertNotFound();
         $this->get(route('pos.offline'))->assertNotFound();
+        $this->get(route('expenses.branches'))->assertNotFound();
 
         $this->get(route('dashboard'))->assertOk()->assertDontSee(route('expenses.create'))->assertDontSee(route('optical.repairs'));
         $this->get(route('optical.prescriptions'))->assertOk();
         $this->get(route('reports.executive', ['branch' => 0]))->assertOk()->assertDontSee(route('reports.insights'));
         $this->get(route('settings.index'))->assertOk();
+    }
+
+    public function test_expenses_work_while_the_rest_of_finance_is_switched_off(): void
+    {
+        $this->disable('finance');
+        $branch = Branch::factory()->create();
+        $user = $this->actingAsSuperAdmin();
+
+        $routes = collect(Navigation::for($user))->flatMap(fn ($g) => $g['items'])->pluck('route');
+        $this->assertContains('expenses.index', $routes);
+        $this->assertContains('expenses.branches', $routes);
+        $this->assertNotContains('accounting.dashboard', $routes);
+
+        $this->get(route('expenses.index', ['branch' => $branch->id]))->assertOk();
+        $this->get(route('expenses.branches', ['branch' => $branch->id]))->assertOk();
+        $this->get(route('expenses.create'))->assertOk();
+        $this->get(route('accounting.dashboard'))->assertNotFound();
     }
 
     public function test_everything_is_on_when_nothing_is_disabled(): void

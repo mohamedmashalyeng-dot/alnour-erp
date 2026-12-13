@@ -95,6 +95,19 @@
                 <div class="flex justify-between"><span class="text-slate-500">{{ __('Customer') }}</span>
                     <span>@if ($sale->customer)<a href="{{ route('customers.show', $sale->customer) }}" class="text-brand-700 hover:underline">{{ $sale->customer->name }}</a>@else{{ __('Walk-in customer') }}@endif</span></div>
                 <div class="flex justify-between"><span class="text-slate-500">{{ __('Cashier') }}</span><span>{{ $sale->cashier->name }}</span></div>
+                @if ($sale->delivery_status)
+                    <div class="flex items-center justify-between"><span class="text-slate-500">{{ __('Delivery') }}</span>
+                        <span class="text-end">
+                            <x-status-badge :color="$sale->delivery_status->color()">{{ $sale->delivery_status->label() }}</x-status-badge>
+                            @if ($sale->awaitingDelivery())
+                                @if ($sale->delivery_due_on)<span dir="ltr" @class(['ms-1 text-xs', 'font-semibold text-rose-700' => $sale->deliveryOverdue()])>{{ $sale->delivery_due_on->toDateString() }}</span>@endif
+                                @if ($sale->status->value !== 'cancelled')<a href="{{ route('deliveries.index', ['search' => $sale->invoice_number]) }}" class="ms-1 text-xs text-brand-700 hover:underline">{{ __('Deliveries') }}</a>@endif
+                            @elseif ($sale->delivered_at)
+                                <span dir="ltr" class="ms-1 text-xs text-slate-500">{{ $sale->delivered_at->format('Y-m-d H:i') }}</span>
+                            @endif
+                        </span>
+                    </div>
+                @endif
                 <hr class="border-slate-200">
                 <div class="flex justify-between"><span class="text-slate-500">{{ __('Subtotal') }}</span><span>{{ money($sale->subtotal) }}</span></div>
                 <div class="flex justify-between"><span class="text-slate-500">{{ __('Discounts') }}</span><span>− {{ money($sale->discount_total) }}</span></div>
@@ -121,8 +134,7 @@
             <div>
                 <label class="form-label">{{ __('Method') }}</label>
                 <select wire:model="payment.method" class="form-input">
-                    <option value="cash">{{ __('Cash') }}</option><option value="card">{{ __('Card') }}</option>
-                    <option value="bank_transfer">{{ __('Bank transfer') }}</option><option value="cheque">{{ __('Cheque') }}</option>
+                    <x-payment-method-options />
                 </select>
             </div>
             <div>
@@ -153,7 +165,7 @@
                 <div>
                     <label class="form-label">{{ __('Refund method') }}</label>
                     <select wire:model="refundMethod" class="form-input">
-                        <option value="cash">{{ __('Cash') }}</option><option value="card">{{ __('Card') }}</option><option value="bank_transfer">{{ __('Bank transfer') }}</option>
+                        <x-payment-method-options for="refund" />
                     </select>
                 </div>
             @endif

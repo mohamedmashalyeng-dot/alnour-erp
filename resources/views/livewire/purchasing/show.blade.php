@@ -68,8 +68,7 @@
     <x-modal show="showPayment" :title="__('Record supplier payment')" max-width="max-w-md">
         <form wire:submit="pay" class="space-y-4">
             <select wire:model="payment.method" class="form-input">
-                <option value="bank_transfer">{{ __('Bank transfer') }}</option><option value="cash">{{ __('Cash') }}</option>
-                <option value="cheque">{{ __('Cheque') }}</option><option value="card">{{ __('Card') }}</option>
+                <x-payment-method-options />
             </select>
             <div>
                 <input wire:model="payment.amount" inputmode="decimal" class="form-input" dir="ltr">

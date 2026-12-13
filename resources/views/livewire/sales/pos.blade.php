@@ -130,7 +130,7 @@
                         @error('redeem_points') <p class="form-error">{{ $message }}</p> @enderror
                     @endif
                     @if ($customerPrescriptions->isNotEmpty())
-                        <select wire:model="prescriptionId" class="form-input mt-2 py-1 text-sm">
+                        <select wire:model.live="prescriptionId" class="form-input mt-2 py-1 text-sm">
                             <option value="">{{ __('Link a prescription (optional)') }}</option>
                             @foreach ($customerPrescriptions as $rx)<option value="{{ $rx->id }}">{{ $rx->number }} — {{ $rx->examined_on->toDateString() }} — {{ __('rx.'.$rx->type) }}</option>@endforeach
                         </select>
@@ -179,9 +179,9 @@
 
             <div class="card card-body space-y-3">
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" wire:click="addPayment('cash')" class="btn-secondary btn-sm">+ {{ __('Cash') }}</button>
-                    <button type="button" wire:click="addPayment('card')" class="btn-secondary btn-sm">+ {{ __('Card') }}</button>
-                    <button type="button" wire:click="addPayment('bank_transfer')" class="btn-secondary btn-sm">+ {{ __('Bank transfer') }}</button>
+                    @foreach ($methods as $m)
+                        <button type="button" wire:click="addPayment('{{ $m->value }}')" class="btn-secondary btn-sm">+ {{ $m->label() }}</button>
+                    @endforeach
                 </div>
                 @foreach ($payments as $i => $p)
                     <div class="rounded-lg border border-slate-200 p-2" wire:key="pay-{{ $i }}">
@@ -193,7 +193,7 @@
                         @if ($p['method'] === 'cash')
                             <div class="mt-2 flex items-center gap-2"><span class="w-24 text-xs text-slate-500">{{ __('Tendered') }}</span><input wire:model.live.debounce.400ms="payments.{{ $i }}.tendered" inputmode="decimal" class="form-input py-1" dir="ltr" placeholder="0.00"></div>
                         @elseif ($p['method'] !== 'store_credit')
-                            <div class="mt-2 flex items-center gap-2"><span class="w-24 text-xs text-slate-500">{{ __('Reference') }}</span><input wire:model="payments.{{ $i }}.reference" class="form-input py-1" dir="ltr" maxlength="100"></div>
+                            <div class="mt-2 flex items-center gap-2"><span class="w-24 text-xs text-slate-500">{{ __('Reference') }}</span><input wire:model="payments.{{ $i }}.reference" class="form-input py-1" dir="ltr" maxlength="100" @if (\App\Modules\Payments\Enums\PaymentMethod::from($p['method'])->isWallet()) placeholder="{{ __('Transfer number or sender phone') }}" @endif></div>
                         @else
                             <div class="mt-1 text-xs text-slate-500">{{ __('Return') }}: <span dir="ltr">{{ $p['reference'] }}</span></div>
                         @endif
@@ -216,6 +216,20 @@
                     <div class="flex justify-between"><span>{{ __('Paid') }}</span><span>{{ money($paid) }}</span></div>
                     <div class="flex justify-between font-semibold {{ $remaining > 0 ? 'text-rose-700' : 'text-emerald-700' }}"><span>{{ __('Remaining') }}</span><span>{{ money(max(0, $remaining)) }}</span></div>
                     @if ($change > 0)<div class="flex justify-between text-lg font-bold text-brand-700"><span>{{ __('Change') }}</span><span>{{ money($change) }}</span></div>@endif
+                </div>
+
+                <div class="rounded-lg border border-slate-200 p-2 text-sm">
+                    <label class="flex items-center gap-2">
+                        <input type="checkbox" wire:model.live="deliverLater" class="rounded border-slate-300">
+                        {{ __('Deliver later (glasses being made)') }}
+                    </label>
+                    @if ($deliverLater)
+                        <div class="mt-2 flex items-center gap-2">
+                            <span class="w-24 text-xs text-slate-500">{{ __('Delivery date') }}</span>
+                            <input type="date" wire:model="deliveryDueOn" class="form-input py-1" min="{{ today()->toDateString() }}">
+                        </div>
+                    @endif
+                    @error('delivery_due_on') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
 
                 <textarea wire:model="notes" rows="1" class="form-input" placeholder="{{ __('Notes') }}"></textarea>

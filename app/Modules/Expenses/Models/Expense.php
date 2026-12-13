@@ -15,6 +15,9 @@ use LogicException;
 
 class Expense extends Model
 {
+    /** How an expense was paid: from a branch cash register, the bank, a mobile wallet, or not yet (accrued). */
+    public const SOURCES = ['cash', 'instapay', 'vodafone_cash', 'bank', 'payable'];
+
     protected $fillable = ['uuid', 'branch_id', 'expense_category_id', 'expense_date', 'description', 'amount', 'tax_amount', 'total',
         'payment_source', 'cash_register_id', 'bank_account_id', 'reference'];
 
@@ -36,6 +39,17 @@ class Expense extends Model
                 throw new LogicException('Approved expenses cannot be deleted.');
             }
         });
+    }
+
+    /** @return array<string, string> payment source => label */
+    public static function sourceOptions(): array
+    {
+        return ['cash' => __('Cash'), 'instapay' => __('InstaPay'), 'vodafone_cash' => __('Vodafone Cash'), 'bank' => __('Bank'), 'payable' => __('Unpaid (accrued)')];
+    }
+
+    public function sourceLabel(): string
+    {
+        return self::sourceOptions()[$this->payment_source] ?? $this->payment_source;
     }
 
     public function category(): BelongsTo

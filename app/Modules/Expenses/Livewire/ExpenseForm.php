@@ -48,6 +48,22 @@ class ExpenseForm extends Component
         } else {
             $this->form = ['branch_id' => (string) $access->currentOperational(), 'expense_category_id' => '', 'expense_date' => today()->toDateString(),
                 'description' => '', 'amount' => '', 'tax_amount' => '', 'payment_source' => 'cash', 'cash_register_id' => '', 'bank_account_id' => '', 'reference' => ''];
+            $this->selectDefaultRegister($access);
+        }
+    }
+
+    public function updatedFormBranchId(BranchAccess $access): void
+    {
+        $this->form['cash_register_id'] = '';
+        $this->selectDefaultRegister($access);
+    }
+
+    /** Cash expenses come out of the branch's main register unless another one is picked. */
+    private function selectDefaultRegister(BranchAccess $access): void
+    {
+        $branchId = (int) ($this->form['branch_id'] ?? 0);
+        if ($branchId && $access->canAccess($branchId)) {
+            $this->form['cash_register_id'] = (string) app(TreasuryService::class)->defaultRegister($branchId)->id;
         }
     }
 

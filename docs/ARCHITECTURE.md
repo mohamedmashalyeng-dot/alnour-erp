@@ -83,7 +83,7 @@ Money is stored as **integer minor units** (`BIGINT`; e.g. 549.50 SAR = `54950`)
 | `sales` | **`uuid` unique (idempotency key)**, **`invoice_number` unique**, branch, cashier, customer, status, payment_status, return_status, subtotal/discount/tax/total, paid/returned/refunded |
 | `sale_items` | product name/SKU snapshot, unit_price, discount, tax, line_total, **unit_cost snapshot (COGS)**, returned_quantity |
 | `sale_returns`, `sale_return_items` | separate documents linked to the sale; condition + disposition per line; refunded and exchange-credit amounts |
-| `payments` | **`uuid` unique**, `number` unique, direction in/out, party (customer/supplier), method, amount, tendered/change, reference |
+| `payments` | **`uuid` unique**, `number` unique, direction in/out, party (customer/supplier), method (cash, instapay, vodafone_cash, card, bank_transfer, cheque, store_credit), amount, tendered/change, reference |
 | `payment_allocations` | payment → sale / purchase order (polymorphic), unique(payment, document) |
 
 ### Relationships (summary)
@@ -183,11 +183,11 @@ app/Modules/
 | Sale completed | Dr AR / Cr Sales (net) / Cr VAT output; Dr COGS / Cr Inventory (cost snapshot) |
 | Sale cancelled | Reversal of the sale entry (refund posts as a payment) |
 | Return completed | Dr Sales returns + Dr VAT output / Cr AR; restocked lines: Dr Inventory / Cr COGS |
-| Payment in / refund / supplier payment | Cash register, bank account or card clearing ↔ AR / AP (store credit goes through "customer credit") |
+| Payment in / refund / supplier payment | Cash register, bank account, card clearing or wallet (InstaPay 1126, Vodafone Cash 1127) ↔ AR / AP (store credit goes through "customer credit") |
 | Purchase received | Dr Inventory + Dr VAT input / Cr AP |
 | Opening stock / manual receipt / adjustment ± | Inventory ↔ opening equity / goods-received-not-invoiced / shrinkage / count gains |
 | Transfer received | Inventory moves between branch dimensions through inter-branch clearing |
-| Expense approved | Dr expense category account + Dr VAT input / Cr cash, bank or accrued expenses |
+| Expense approved | Dr expense category account + Dr VAT input / Cr cash, bank, InstaPay / Vodafone Cash wallet or accrued expenses |
 | Payroll approved / paid | Dr salaries (base − deductions) + bonuses / Cr salaries payable + advances; then Dr salaries payable / Cr cash or bank |
 | Employee advance | Dr employee advances / Cr cash or bank |
 | Cash deposit / withdrawal / transfer | To-account / from-account (or the chosen counter account) |
@@ -261,7 +261,16 @@ A product showcase connected live to the ERP catalog, inventory and branches.
 
 `config('erp.disabled_features')` (env `ERP_DISABLED_FEATURES`, comma-separated) turns whole areas off for a rollout phase. The current default switches off `offline_pos,repairs,warranties,loyalty,ai_insights,finance,hr` (first phase: sales, inventory, prescriptions, purchasing, reports, archive, website, administration). Set the variable to an empty value to turn everything on.
 
+* `expenses` is its own feature (not part of `finance`), so branch expenses and the *Branch expenses* report can be used while the rest of finance stays off. It is on by default.
 * `App\Modules\Core\Support\Features::ROUTES` maps each feature to its route-name patterns. A disabled feature is removed from the menu (`Navigation`) and the dashboard quick actions, and the `EnsureFeatureEnabled` web middleware answers 404 for its pages.
 * Code, tables and background postings stay active (sales still post to the ledger), so switching a feature back on loses nothing.
 * While `finance` is off, POS cash is not blocked by `cash_shift_required` (there is no cash page to open a shift). While `loyalty` is off, `LoyaltyService::enabled()` is false whatever the setting says.
 * Tests run with every feature on (`ERP_DISABLED_FEATURES=""` in the phpunit files). `FeatureSwitchTest` covers the switch.
+
+---
+
+## Deliveries, wallet payments and branch expenses
+
+* **Payment methods.** `PaymentMethod` adds `instapay` and `vodafone_cash` next to cash. `PaymentMethod::tender()` / `refundable()` are the single list every form uses (`<x-payment-method-options />`); the POS shows `Pos::methods()` (no cheque). Wallet payments do not touch a register or bank: they post to their own asset accounts (`instapay.wallet` → 1126, `vodafone_cash.wallet` → 1127), are counted as cash in the cash-flow statement and shown on the financial dashboard. Expenses can be paid from a wallet too (`Expense::SOURCES`). The reference field holds the transfer number or the sender's phone. Migration `2026_12_13_000100` re-runs the idempotent chart seeder on installations that already have a chart, so the accounts, mappings and the *in-store expenses* category exist after `php artisan migrate`.
+* **Deliveries (`/dashboard/deliveries`).** Glasses made in the lab are handed over days after the sale. `sales.delivery_status` is `pending → ready → delivered` with `delivery_due_on` (promised date), `ready_at`, `delivered_at`, `delivered_by`. The POS sets *deliver later* (checked automatically when a prescription is linked); every other sale is delivered at its sale time, and invoices that existed before the migration count as delivered. `delivered_at` / `delivered_by` are filled only by a later hand-over, which is what the *Delivered* tab lists. `DeliveryService` (permission `sales.deliver`, branch-checked) marks ready, reschedules and delivers; delivering can collect the rest through `SaleService::addPayment` → `PaymentService` (UUID-idempotent) in the same transaction, and refuses to hand over with an unpaid balance unless that is confirmed. Stock and accounting are not affected by delivery. Cancelled or refunded invoices leave the list. The home dashboard shows a banner while invoices wait, and the receipt prints the promised date.
+* **Branch expenses (`/dashboard/expenses/branches`).** Category × branch matrix (rent, electricity, in-store expenses, ...), month × branch, and the expense lines behind any cell, for approved expenses (optionally also those awaiting approval). New expense category `STORE` "مصاريف داخل المحل" → account 6850. The expense form preselects the branch's main cash register.

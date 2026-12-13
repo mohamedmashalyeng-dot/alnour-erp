@@ -6,6 +6,7 @@ use App\Modules\Accounting\Models\Account;
 use App\Modules\Accounting\Models\JournalLine;
 use App\Modules\Core\Services\Settings;
 use App\Modules\Customers\Services\CustomerLedger;
+use App\Modules\Payments\Enums\PaymentMethod;
 use App\Modules\Purchasing\Enums\PurchaseStatus;
 use App\Modules\Purchasing\Models\PurchaseOrder;
 use App\Modules\Sales\Models\Sale;
@@ -301,6 +302,7 @@ class FinancialReports
             'cash' => $this->sumAccounts($registerAccounts, $branchIds, null, $to),
             'bank' => $this->sumAccounts($bankAccounts, $branchIds, null, $to),
             'card_clearing' => $this->sumAccounts([$this->accounts->id('card.clearing')], $branchIds, null, $to),
+            'wallets' => $this->sumAccounts($this->walletAccountIds(), $branchIds, null, $to),
             'receivables' => $this->sumAccounts([$this->accounts->id('ar')], $branchIds, null, $to),
             'payables' => -$this->sumAccounts([$this->accounts->id('ap')], $branchIds, null, $to),
             'vat_payable' => -$this->sumAccounts([$this->accounts->id('vat.output')], $branchIds, null, $to) - $this->sumAccounts([$this->accounts->id('vat.input')], $branchIds, null, $to),
@@ -326,7 +328,14 @@ class FinancialReports
             CashRegister::pluck('account_id')->all(),
             BankAccount::pluck('account_id')->all(),
             [$this->accounts->id('card.clearing')],
+            $this->walletAccountIds(),
         )));
+    }
+
+    /** GL accounts of the mobile wallets (InstaPay, Vodafone Cash). @return list<int> */
+    public function walletAccountIds(): array
+    {
+        return array_map(fn (string $key) => $this->accounts->id($key), PaymentMethod::walletAccountKeys());
     }
 
     /** @return array<int, array{d:int,c:int}> */

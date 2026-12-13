@@ -20,6 +20,7 @@ use App\Modules\Optical\Services\PrescriptionService;
 use App\Modules\Payments\Enums\PaymentMethod;
 use App\Modules\Payments\Enums\PaymentStatus;
 use App\Modules\Payments\Services\PaymentService;
+use App\Modules\Sales\Enums\DeliveryStatus;
 use App\Modules\Sales\Enums\SaleReturnStatus;
 use App\Modules\Sales\Enums\SaleStatus;
 use App\Modules\Sales\Events\SaleCancelled;
@@ -58,6 +59,7 @@ class SaleService
 
     /**
      * @param  array{uuid:string, branch_id:int, customer_id?:int|null, notes?:string|null, discount?:int,
+     *               deliver_later?:bool, delivery_due_on?:string|null,
      *               items: list<array{product_id:int, quantity:int, discount?:int}>,
      *               payments?: list<array{method:string, amount:int, reference?:string|null, tendered?:int|null, sale_return_id?:int|null}>}  $data
      * @param  array{offline?:bool, device_id?:int, unit_prices?:array<int,int>, sold_at?:\DateTimeInterface, allow_negative?:bool}  $context
@@ -159,6 +161,11 @@ class SaleService
                 $sale->prescription_id = $rx?->id;
                 $sale->loyalty_points_redeemed = $redeem;
                 $sale->loyalty_discount = $loyaltyDiscount;
+                // Glasses made in the lab are handed over later (Deliveries page); everything else leaves with the customer now.
+                // delivered_at / delivered_by are only set by a later hand-over (DeliveryService).
+                $later = ! empty($data['deliver_later']);
+                $sale->delivery_status = $later ? DeliveryStatus::Pending : DeliveryStatus::Delivered;
+                $sale->delivery_due_on = $later ? ($data['delivery_due_on'] ?? null) : null;
                 $sale->save();
                 if ($redeem > 0) {
                     $this->loyalty->redeem($sale, $customer, $redeem);
@@ -496,6 +503,8 @@ class SaleService
             'payments.*.sale_return_id' => ['nullable', 'integer'],
             'redeem_points' => ['nullable', 'integer', 'min:0', 'max:10000000'],
             'prescription_id' => ['nullable', 'integer'],
+            'deliver_later' => ['nullable', 'boolean'],
+            'delivery_due_on' => ['nullable', 'date_format:Y-m-d'],
         ])->validate();
     }
 }

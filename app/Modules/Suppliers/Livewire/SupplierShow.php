@@ -40,7 +40,7 @@ class SupplierShow extends Component
     {
         $this->authorize('supplier-payments.record');
         $data = $this->validate([
-            'payment.method' => ['required', Rule::in(['cash', 'card', 'bank_transfer', 'cheque'])],
+            'payment.method' => ['required', Rule::in(PaymentMethod::valuesOf(PaymentMethod::tender()))],
             'payment.amount' => ['required', 'string', 'max:20'],
             'payment.reference' => ['nullable', 'string', 'max:100'],
             'payment.branch_id' => ['required', 'integer'],

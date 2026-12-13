@@ -155,6 +155,7 @@ class TreasuryService
         return match ($payment->method) {
             PaymentMethod::Cash => CashRegister::findOrFail($payment->cash_register_id ?? $this->defaultRegister($payment->branch_id)->id)->account_id,
             PaymentMethod::Card => $this->accounts->id('card.clearing'),
+            PaymentMethod::InstaPay, PaymentMethod::VodafoneCash => $this->accounts->id($payment->method->walletAccountKey()),
             PaymentMethod::BankTransfer, PaymentMethod::Cheque => BankAccount::findOrFail($payment->bank_account_id ?? $this->defaultBank()->id)->account_id,
             PaymentMethod::StoreCredit => $this->accounts->id('customer.credit'),
         };

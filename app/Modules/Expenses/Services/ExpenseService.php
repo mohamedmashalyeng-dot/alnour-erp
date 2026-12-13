@@ -9,6 +9,7 @@ use App\Modules\Core\Services\AuditLogger;
 use App\Modules\Core\Services\DocumentNumberGenerator;
 use App\Modules\Expenses\Models\Expense;
 use App\Modules\Expenses\Models\ExpenseCategory;
+use App\Modules\Payments\Enums\PaymentMethod;
 use App\Modules\Treasury\Models\BankAccount;
 use App\Modules\Treasury\Models\CashRegister;
 use Illuminate\Http\UploadedFile;
@@ -47,7 +48,7 @@ class ExpenseService
             'description' => ['required', 'string', 'max:255'],
             'amount' => ['required', 'integer', 'min:1'],
             'tax_amount' => ['nullable', 'integer', 'min:0'],
-            'payment_source' => ['required', Rule::in(['cash', 'bank', 'payable'])],
+            'payment_source' => ['required', Rule::in(Expense::SOURCES)],
             'cash_register_id' => ['nullable', 'required_if:payment_source,cash', 'integer'],
             'bank_account_id' => ['nullable', 'required_if:payment_source,bank', 'integer', 'exists:bank_accounts,id'],
             'reference' => ['nullable', 'string', 'max:100'],
@@ -134,12 +135,13 @@ class ExpenseService
         return $this->transition($expense, ['submitted'], 'rejected', fn (Expense $e) => $e->rejection_reason = mb_substr($reason, 0, 255));
     }
 
-    /** Dr expense account (+ VAT input) / Cr cash register, bank or accrued expenses. */
+    /** Dr expense account (+ VAT input) / Cr cash register, bank, InstaPay / Vodafone Cash wallet or accrued expenses. */
     public function post(Expense $expense): void
     {
         $credit = match ($expense->payment_source) {
             'cash' => CashRegister::findOrFail($expense->cash_register_id)->account_id,
             'bank' => BankAccount::findOrFail($expense->bank_account_id)->account_id,
+            'instapay', 'vodafone_cash' => PaymentMethod::from($expense->payment_source)->walletAccountKey(),
             default => 'accrued.expenses',
         };
         $this->ledger->post([

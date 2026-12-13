@@ -7,6 +7,8 @@ const root = document.getElementById('offline-pos');
 const T = JSON.parse(root.dataset.i18n);
 const URLS = JSON.parse(root.dataset.urls);
 const BRANCHES = JSON.parse(root.dataset.branches);
+const METHODS = JSON.parse(root.dataset.methods || '[]');
+const methodLabel = (value) => (METHODS.find((m) => m.value === value) || { label: value }).label;
 const csrf = () => document.querySelector('meta[name="csrf-token"]').content;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -227,8 +229,8 @@ function render() {
           <div class="flex justify-between text-xl font-bold"><span>${esc(T.total)}</span><span>${esc(money(t.total))}</span></div>
         </div>
         <div class="card card-body space-y-2">
-          <div class="flex gap-2"><button data-pay="cash" class="btn-secondary btn-sm">+ ${esc(T.cash)}</button><button data-pay="card" class="btn-secondary btn-sm">+ ${esc(T.card)}</button></div>
-          ${state.payments.map((p, i) => `<div class="flex items-center gap-2"><span class="w-16 text-sm">${esc(p.method === 'cash' ? T.cash : T.card)}</span>
+          <div class="flex flex-wrap gap-2">${METHODS.map((m) => `<button data-pay="${esc(m.value)}" class="btn-secondary btn-sm">+ ${esc(m.label)}</button>`).join('')}</div>
+          ${state.payments.map((p, i) => `<div class="flex items-center gap-2"><span class="w-24 text-sm">${esc(methodLabel(p.method))}</span>
             <input data-amt="${i}" class="form-input py-1" dir="ltr" value="${esc(p.amount)}">
             ${p.method === 'cash' ? `<input data-tend="${i}" class="form-input py-1" dir="ltr" placeholder="${esc(T.tendered)}" value="${esc(p.tendered || '')}">` : ''}
             <button data-rmpay="${i}" class="text-rose-600">✕</button></div>`).join('')}

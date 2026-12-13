@@ -54,7 +54,7 @@ class SaleShow extends Component
     {
         $this->authorize('payments.record');
         $data = $this->validate([
-            'payment.method' => ['required', Rule::in(['cash', 'card', 'bank_transfer', 'cheque'])],
+            'payment.method' => ['required', Rule::in(PaymentMethod::valuesOf(PaymentMethod::tender()))],
             'payment.amount' => ['required', 'string', 'max:20'],
             'payment.reference' => ['nullable', 'string', 'max:100'],
         ])['payment'];
@@ -79,7 +79,7 @@ class SaleShow extends Component
         $this->authorize('sales.cancel');
         $this->validate([
             'cancelReason' => ['required', 'string', 'max:255'],
-            'refundMethod' => ['required', Rule::in(['cash', 'card', 'bank_transfer'])],
+            'refundMethod' => ['required', Rule::in(PaymentMethod::valuesOf(PaymentMethod::refundable()))],
         ]);
         $sales->cancel(Sale::findOrFail($this->saleId), $this->cancelReason, PaymentMethod::from($this->refundMethod));
         $this->showCancel = false;

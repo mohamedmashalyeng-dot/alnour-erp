@@ -22,6 +22,7 @@
     <div id="offline-pos" class="no-print"
          data-registered="{{ $registered ? '1' : '0' }}"
          data-branches="{{ json_encode($branches->map(fn ($b) => ['id' => $b->id, 'name' => $b->displayName()])->values()) }}"
+         data-methods="{{ json_encode(collect(\App\Modules\Sales\Livewire\Pos::methods())->map(fn ($m) => ['value' => $m->value, 'label' => $m->label()])->values()) }}"
          data-urls="{{ json_encode(['bootstrap' => route('pos.offline.bootstrap'), 'sync' => route('pos.offline.sync'), 'register' => route('pos.offline.register'), 'login' => route('login')]) }}"
          data-i18n="{{ json_encode([
             'online' => __('Online'), 'offline' => __('Offline'), 'catalog_of' => __('Catalog snapshot:'), 'sync_now' => __('Sync now'), 'syncing' => __('Syncing...'),

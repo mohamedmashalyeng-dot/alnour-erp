@@ -16,6 +16,7 @@ use App\Modules\Purchasing\Livewire\PurchaseIndex;
 use App\Modules\Purchasing\Livewire\PurchaseShow;
 use App\Modules\Sales\Http\SaleDocumentController;
 use App\Modules\Sales\Http\StatementController;
+use App\Modules\Sales\Livewire\DeliveryIndex;
 use App\Modules\Sales\Livewire\Pos;
 use App\Modules\Sales\Livewire\ReturnCreate;
 use App\Modules\Sales\Livewire\ReturnIndex;
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/pos', Pos::class)->name('pos');
 Route::get('/sales/dashboard', SalesDashboard::class)->name('sales.dashboard');
 Route::get('/sales', SaleIndex::class)->name('sales.index');
+Route::get('/deliveries', DeliveryIndex::class)->name('deliveries.index');
 Route::get('/sales/{sale}', SaleShow::class)->name('sales.show');
 
 // Document generation is CPU-heavy on shared hosting: rate-limit it.

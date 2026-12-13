@@ -22,6 +22,7 @@ use App\Modules\Accounting\Livewire\RevenueReport;
 use App\Modules\Accounting\Livewire\TrialBalance;
 use App\Modules\Accounting\Livewire\VatReport;
 use App\Modules\Expenses\Http\AttachmentController;
+use App\Modules\Expenses\Livewire\BranchExpenses;
 use App\Modules\Expenses\Livewire\ExpenseForm;
 use App\Modules\Expenses\Livewire\ExpenseIndex;
 use App\Modules\Expenses\Livewire\ExpenseShow;
@@ -56,6 +57,7 @@ Route::get('/bank/{bankAccount}/reconcile', BankReconcile::class)->name('bank.re
 
 Route::get('/expenses', ExpenseIndex::class)->name('expenses.index');
 Route::get('/expenses/create', ExpenseForm::class)->name('expenses.create');
+Route::get('/expenses/branches', BranchExpenses::class)->name('expenses.branches');
 Route::get('/expenses/{expense}', ExpenseShow::class)->name('expenses.show');
 Route::get('/expenses/{expense}/edit', ExpenseForm::class)->name('expenses.edit');
 Route::get('/attachments/{attachment}', AttachmentController::class)->middleware('throttle:sensitive')->name('attachments.show');

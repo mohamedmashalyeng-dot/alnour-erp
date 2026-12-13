@@ -28,6 +28,7 @@
         <tr><td>{{ __('Date') }}</td><td class="end mono">{{ $sale->sold_at->format('Y-m-d H:i') }}</td></tr>
         <tr><td>{{ __('Cashier') }}</td><td class="end">{{ $sale->cashier->name }}</td></tr>
         @if ($sale->customer)<tr><td>{{ __('Customer') }}</td><td class="end">{{ $sale->customer->name }}</td></tr>@endif
+        @if ($sale->awaitingDelivery() && $sale->delivery_due_on)<tr class="b"><td>{{ __('Delivery date') }}</td><td class="end mono">{{ $sale->delivery_due_on->toDateString() }}</td></tr>@endif
     </table>
     <hr>
     <table>

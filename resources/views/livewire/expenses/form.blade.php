@@ -36,7 +36,7 @@
         <div>
             <label class="form-label">{{ __('Payment method') }} *</label>
             <select wire:model.live="form.payment_source" class="form-input">
-                <option value="cash">{{ __('Cash') }}</option><option value="bank">{{ __('Bank') }}</option><option value="payable">{{ __('Unpaid (accrued)') }}</option>
+                @foreach (\App\Modules\Expenses\Models\Expense::sourceOptions() as $v => $l)<option value="{{ $v }}">{{ $l }}</option>@endforeach
             </select>
         </div>
         @if ($form['payment_source'] === 'cash')

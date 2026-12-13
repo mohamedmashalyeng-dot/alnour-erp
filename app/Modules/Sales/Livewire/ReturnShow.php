@@ -70,7 +70,7 @@ class ReturnShow extends Component
     public function refund(ReturnService $service): void
     {
         $this->validate([
-            'refundMethod' => ['required', Rule::in(['cash', 'card', 'bank_transfer'])],
+            'refundMethod' => ['required', Rule::in(PaymentMethod::valuesOf(PaymentMethod::refundable()))],
             'refundAmount' => ['required', 'string', 'max:20'],
             'refundReference' => ['nullable', 'string', 'max:100'],
         ]);

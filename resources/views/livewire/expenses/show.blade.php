@@ -18,7 +18,7 @@
             <div class="flex justify-between"><span class="text-slate-500">{{ __('Category') }}</span><span>{{ $e->category->displayName() }}</span></div>
             <div class="flex justify-between"><span class="text-slate-500">{{ __('Expense date') }}</span><span dir="ltr">{{ $e->expense_date->format('Y-m-d') }}</span></div>
             <div class="flex justify-between"><span class="text-slate-500">{{ __('Payment method') }}</span>
-                <span>{{ ['cash' => __('Cash'), 'bank' => __('Bank'), 'payable' => __('Unpaid (accrued)')][$e->payment_source] }} {{ $e->cashRegister?->name ?? $e->bankAccount?->name }}</span></div>
+                <span>{{ $e->sourceLabel() }} {{ $e->cashRegister?->name ?? $e->bankAccount?->name }}</span></div>
             <div class="flex justify-between"><span class="text-slate-500">{{ __('Reference') }}</span><span dir="ltr">{{ $e->reference ?: '—' }}</span></div>
             <hr class="border-slate-200">
             <div class="flex justify-between"><span class="text-slate-500">{{ __('Amount (excl. tax)') }}</span><span>{{ money($e->amount) }}</span></div>

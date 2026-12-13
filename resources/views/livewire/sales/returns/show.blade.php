@@ -84,7 +84,7 @@
                     <h3 class="font-semibold">{{ __('Refund to customer') }}</h3>
                     <p class="text-xs text-slate-500">{{ __('Refundable now') }}: {{ money($available) }}. {{ __('For an exchange, enter this return number in the POS instead.') }}</p>
                     <select wire:model="refundMethod" class="form-input">
-                        <option value="cash">{{ __('Cash') }}</option><option value="card">{{ __('Card') }}</option><option value="bank_transfer">{{ __('Bank transfer') }}</option>
+                        <x-payment-method-options for="refund" />
                     </select>
                     <input wire:model="refundAmount" inputmode="decimal" class="form-input" dir="ltr">
                     @error('refundAmount') <p class="form-error">{{ $message }}</p> @enderror

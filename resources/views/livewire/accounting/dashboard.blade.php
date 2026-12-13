@@ -14,9 +14,10 @@
         <x-stat :label="__('Customer receivables')" :value="money($d['receivables'])" icon="user" tone="amber" :href="route('accounting.aging', ['type' => 'receivables'])" />
         <x-stat :label="__('Supplier payables')" :value="money($d['payables'])" icon="truck" tone="rose" :href="route('accounting.aging', ['type' => 'payables'])" />
     </div>
-    <div class="mt-4 grid gap-4 sm:grid-cols-3">
+    <div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div class="card card-body"><div class="text-sm text-slate-500">{{ __('Cost of goods sold') }}</div><div class="text-lg font-bold">{{ money($d['total_cogs']) }}</div></div>
         <div class="card card-body"><div class="text-sm text-slate-500">{{ __('Card payments clearing') }}</div><div class="text-lg font-bold">{{ money($d['card_clearing']) }}</div></div>
+        <div class="card card-body"><div class="text-sm text-slate-500">{{ __('InstaPay and Vodafone Cash wallets') }}</div><div class="text-lg font-bold">{{ money($d['wallets']) }}</div></div>
         <div class="card card-body"><div class="text-sm text-slate-500">{{ __('VAT payable (net)') }}</div><div class="text-lg font-bold">{{ money($d['vat_payable']) }}</div></div>
     </div>
 

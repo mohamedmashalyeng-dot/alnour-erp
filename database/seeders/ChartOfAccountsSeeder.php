@@ -23,6 +23,8 @@ class ChartOfAccountsSeeder extends Seeder
         ['1120', 'الحسابات البنكية', 'Bank accounts', 'asset', false, '1100'],
         ['1121', 'البنك الرئيسي', 'Main bank account', 'asset', true, '1120'],
         ['1125', 'مدفوعات البطاقات تحت التسوية', 'Card payments clearing', 'asset', true, '1100'],
+        ['1126', 'محفظة إنستاباي', 'InstaPay wallet', 'asset', true, '1100'],
+        ['1127', 'محفظة فودافون كاش', 'Vodafone Cash wallet', 'asset', true, '1100'],
         ['1130', 'الذمم المدينة (العملاء)', 'Accounts receivable', 'asset', true, '1100'],
         ['1140', 'المخزون', 'Inventory', 'asset', true, '1100'],
         ['1150', 'ضريبة القيمة المضافة - مدخلات', 'VAT input (recoverable)', 'asset', true, '1100'],
@@ -63,6 +65,7 @@ class ChartOfAccountsSeeder extends Seeder
         ['6600', 'النقل والمواصلات', 'Transportation', 'expense', true, '6000'],
         ['6700', 'التسويق', 'Marketing', 'expense', true, '6000'],
         ['6800', 'مصروفات مكتبية', 'Office expenses', 'expense', true, '6000'],
+        ['6850', 'مصاريف داخل المحل', 'In-store expenses', 'expense', true, '6000'],
         ['6900', 'مصروفات أخرى', 'Other expenses', 'expense', true, '6000'],
         ['6950', 'رسوم بنكية', 'Bank charges', 'expense', true, '6000'],
         ['6960', 'عجز وزيادة الصندوق', 'Cash over / short', 'expense', true, '6000'],
@@ -78,6 +81,7 @@ class ChartOfAccountsSeeder extends Seeder
         ['TRANS', 'النقل', 'Transportation', '6600'],
         ['MKT', 'التسويق', 'Marketing', '6700'],
         ['OFFICE', 'مصروفات مكتبية', 'Office expenses', '6800'],
+        ['STORE', 'مصاريف داخل المحل', 'In-store expenses', '6850'],
         ['OTHER', 'مصروفات أخرى', 'Other expenses', '6900'],
     ];
 

@@ -8,6 +8,9 @@ use App\Modules\Inventory\Enums\TransferStatus;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Inventory\Models\InventoryTransaction;
 use App\Modules\Inventory\Models\StockTransfer;
+use App\Modules\Sales\Enums\DeliveryStatus;
+use App\Modules\Sales\Enums\SaleStatus;
+use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Services\SalesReport;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Title;
@@ -53,11 +56,23 @@ class Dashboard extends Component
             ->whereIn('branch_id', $ids)->lowStock()
             ->orderBy('quantity')->limit(8)->get();
 
+        // Glasses waiting to be handed over (Deliveries page).
+        $deliveries = null;
+        if ($user->can('sales.view')) {
+            $open = Sale::whereIn('branch_id', $ids)->whereIn('status', [SaleStatus::Completed->value, SaleStatus::PartiallyPaid->value])
+                ->whereIn('delivery_status', DeliveryStatus::open());
+            $deliveries = [
+                'open' => (clone $open)->count(),
+                'ready' => (clone $open)->where('delivery_status', DeliveryStatus::Ready->value)->count(),
+                'overdue' => (clone $open)->whereNotNull('delivery_due_on')->where('delivery_due_on', '<', today()->toDateString())->count(),
+            ];
+        }
+
         $recent = $user->can('inventory.view-movements')
             ? InventoryTransaction::with(['product:id,name,name_en,sku', 'branch:id,name,name_en,code', 'user:id,name'])
                 ->whereIn('branch_id', $ids)->latest('id')->limit(8)->get()
             : collect();
 
-        return view('livewire.dashboard', compact('stats', 'byBranch', 'lowStock', 'recent', 'sales'));
+        return view('livewire.dashboard', compact('stats', 'byBranch', 'lowStock', 'recent', 'sales', 'deliveries'));
     }
 }

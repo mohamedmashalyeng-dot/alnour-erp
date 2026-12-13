@@ -139,7 +139,7 @@ class RepairIndex extends Component
             'selectedCustomer' => $this->form['customer_id'] ? Customer::find((int) $this->form['customer_id'], ['id', 'name', 'phone']) : null,
             'claims' => $this->form['customer_id'] ? WarrantyClaim::where('status', 'approved')->where('resolution', 'repair')
                 ->whereHas('warranty', fn ($q) => $q->where('customer_id', (int) $this->form['customer_id']))->get(['id', 'number']) : collect(),
-            'methods' => array_filter(PaymentMethod::cases(), fn ($m) => $m !== PaymentMethod::StoreCredit),
+            'methods' => PaymentMethod::tender(),
         ]);
     }
 }

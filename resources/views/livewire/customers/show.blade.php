@@ -78,8 +78,7 @@
                         <h3 class="font-semibold">{{ __('Collect payment') }}</h3>
                         <p class="text-xs text-slate-500">{{ __('Allocated to the oldest unpaid invoices first.') }}</p>
                         <select wire:model="payment.method" class="form-input">
-                            <option value="cash">{{ __('Cash') }}</option><option value="card">{{ __('Card') }}</option>
-                            <option value="bank_transfer">{{ __('Bank transfer') }}</option><option value="cheque">{{ __('Cheque') }}</option>
+                            <x-payment-method-options />
                         </select>
                         <input wire:model="payment.amount" inputmode="decimal" class="form-input" dir="ltr" placeholder="{{ money_input($totals['balance']) }}">
                         @error('payment.amount') <p class="form-error">{{ $message }}</p> @enderror

@@ -38,6 +38,17 @@
         @endif
     @endif
 
+    @if ($deliveries && $deliveries['open'] > 0)
+        <a href="{{ route('deliveries.index', ['tab' => $deliveries['overdue'] > 0 ? 'overdue' : 'open']) }}" class="mb-6 flex items-center gap-4 rounded-2xl border {{ $deliveries['overdue'] > 0 ? 'border-rose-200 bg-rose-50 hover:bg-rose-100/60' : 'border-sky-200 bg-sky-50 hover:bg-sky-100/60' }} p-4 transition">
+            <span class="flex size-11 shrink-0 items-center justify-center rounded-xl {{ $deliveries['overdue'] > 0 ? 'bg-rose-600 text-white' : 'bg-sky-600 text-white' }}"><x-icon name="truck" class="size-6" /></span>
+            <span class="flex-1">
+                <span class="block font-semibold text-ink-900">{{ __(':count invoices waiting for delivery', ['count' => $deliveries['open']]) }}</span>
+                <span class="block text-sm text-slate-600">{{ __(':ready ready for pickup · :overdue overdue', ['ready' => $deliveries['ready'], 'overdue' => $deliveries['overdue']]) }}</span>
+            </span>
+            <x-icon name="{{ app()->getLocale() === 'ar' ? 'chevron-left' : 'chevron-right' }}" class="size-5 text-slate-500" />
+        </a>
+    @endif
+
     @if ($quick->isNotEmpty())
         <section class="mb-6" aria-labelledby="quick-actions">
             <h2 id="quick-actions" class="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-500"><x-icon name="bolt" class="size-4 text-brand-600" /> {{ __('Quick actions') }}</h2>

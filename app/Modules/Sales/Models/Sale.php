@@ -4,10 +4,12 @@ namespace App\Modules\Sales\Models;
 
 use App\Models\User;
 use App\Modules\Branches\Models\Branch;
+use App\Modules\Core\Support\DateOnly;
 use App\Modules\Customers\Models\Customer;
 use App\Modules\Optical\Models\Prescription;
 use App\Modules\Payments\Enums\PaymentStatus;
 use App\Modules\Payments\Models\PaymentAllocation;
+use App\Modules\Sales\Enums\DeliveryStatus;
 use App\Modules\Sales\Enums\SaleStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -41,6 +43,10 @@ class Sale extends Model
             'sold_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'needs_review' => 'boolean', 'loyalty_points_earned' => 'integer', 'loyalty_points_redeemed' => 'integer', 'loyalty_discount' => 'integer',
+            'delivery_status' => DeliveryStatus::class,
+            'delivery_due_on' => DateOnly::class,
+            'ready_at' => 'datetime',
+            'delivered_at' => 'datetime',
         ];
     }
 
@@ -53,6 +59,18 @@ class Sale extends Model
     public function refundable(): int
     {
         return max(0, -$this->balanceDue());
+    }
+
+    /** Goods not handed over yet (being made, or ready and waiting for the customer). */
+    public function awaitingDelivery(): bool
+    {
+        return in_array($this->delivery_status, [DeliveryStatus::Pending, DeliveryStatus::Ready], true);
+    }
+
+    /** Promised date passed and the customer still has not got the goods. */
+    public function deliveryOverdue(): bool
+    {
+        return $this->awaitingDelivery() && $this->delivery_due_on !== null && $this->delivery_due_on->lt(today());
     }
 
     public function netTotal(): int
@@ -83,6 +101,11 @@ class Sale extends Model
     public function prescription(): BelongsTo
     {
         return $this->belongsTo(Prescription::class);
+    }
+
+    public function deliverer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'delivered_by');
     }
 
     public function customer(): BelongsTo
