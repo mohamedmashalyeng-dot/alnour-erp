@@ -11,7 +11,7 @@ if (campaign) {
             left: campaign.dataset.left, right: campaign.dataset.right,
             reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
             target: campaign.querySelector('[data-hero-target]'),
-        })).then(() => campaign.classList.add('campaign-ready')).catch(() => {});
+        })).catch(() => {});
         // start loading as the banner approaches the viewport
         const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); start(); } }, { rootMargin: '300px' });
         io.observe(campaign);

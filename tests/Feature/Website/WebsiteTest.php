@@ -162,11 +162,12 @@ class WebsiteTest extends TestCase
         $settings->set('website_intro_lens_right', '20%');
 
         $this->get(route('shop.home'))->assertOk()->assertSee('data-campaign ', false)
-            ->assertSee('data-left="BLACK FRIDAY"', false)->assertSee('data-right="20%"', false);
+            ->assertSee('data-left="BLACK FRIDAY"', false)->assertSee('data-right="20%"', false)
+            ->assertDontSee('hero-art', false);   // the card stays empty for the thrown 3D glasses
         $this->get(route('shop.products'))->assertOk()->assertDontSee('data-campaign ', false);
 
         $settings->set('website_intro_enabled', false);
-        $this->get(route('shop.home'))->assertOk()->assertDontSee('data-campaign ', false);
+        $this->get(route('shop.home'))->assertOk()->assertDontSee('data-campaign ', false)->assertSee('hero-art', false);
     }
 
     public function test_whatsapp_numbers_are_normalised(): void

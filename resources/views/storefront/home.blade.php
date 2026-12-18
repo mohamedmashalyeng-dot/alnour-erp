@@ -53,12 +53,14 @@
                 </dl>
             </div>
 
-            {{-- Visual: featured product photo, or a brand illustration --}}
+            {{-- Visual: while the offer is on, the card is left empty for the thrown 3D glasses;
+                 otherwise a featured product photo, or a brand illustration --}}
             <div class="relative mx-auto w-full max-w-md lg:max-w-none">
                 <div class="absolute inset-6 rounded-full bg-brand-500/25 blur-3xl"></div>
                 <div class="relative aspect-[4/3] rounded-[2.5rem] bg-gradient-to-br from-white/10 to-white/[0.02] p-8 ring-1 ring-white/15 backdrop-blur sm:aspect-square" data-hero-target>
                     @php $heroProduct = $featured->first(fn ($p) => $p->primaryImage); @endphp
-                    @if ($heroProduct)
+                    @if ($campaign)
+                    @elseif ($heroProduct)
                         <img src="{{ $heroProduct->primaryImage->url() }}" alt="{{ $heroProduct->displayName() }}" class="hero-art size-full object-contain drop-shadow-2xl">
                     @else
                         <svg viewBox="0 0 240 120" class="hero-art size-full text-brand-500" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" aria-hidden="true">

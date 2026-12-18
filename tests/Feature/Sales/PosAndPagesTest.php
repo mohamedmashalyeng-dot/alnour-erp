@@ -46,6 +46,23 @@ class PosAndPagesTest extends TestCase
         $this->assertSame(1, $this->qty($branch, $product));
     }
 
+    public function test_pos_search_lists_products_never_stocked_in_the_branch(): void
+    {
+        $branch = Branch::factory()->create();
+        $stocked = Product::factory()->create(['name' => 'Frame stocked']);
+        $neverStocked = Product::factory()->create(['name' => 'Frame never stocked']);
+        $this->stock($branch, $stocked, 2);
+        $this->actingAsRole('cashier', [$branch]);
+
+        // A product with no inventory row in this branch used to crash the screen (undefined array key).
+        Livewire::test(Pos::class)
+            ->set('search', 'Frame')
+            ->assertOk()
+            ->assertSee('Frame never stocked')
+            ->assertSee(__('Stock').': 0');
+        $this->assertNotNull($neverStocked->id);
+    }
+
     public function test_pos_rejects_unknown_codes_and_holds_drafts(): void
     {
         $branch = Branch::factory()->create();

@@ -137,8 +137,6 @@
 /* ---------- Thrown 3D sunglasses over the home hero (resources/js/glasses3d.js) ---------- */
 .hero-3d { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
 .hero-3d canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
-.hero-art { transition: opacity .6s ease; }
-.campaign-ready .hero-art { opacity: 0; }  /* the 3D pair performs in the visual box instead */
 .offer-pill {
     display: inline-flex; align-items: center; gap: .6rem; border-radius: 9999px; padding: .3rem .9rem .3rem .3rem;
     background: rgb(254 128 31 / .12); color: #ffd2ad; font-size: .9rem; font-weight: 600; box-shadow: inset 0 0 0 1px rgb(254 128 31 / .35);

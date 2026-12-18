@@ -46,7 +46,7 @@
                                 <button type="button" wire:click="addProduct({{ $p->id }})" class="flex w-full items-center justify-between gap-2 px-3 py-2 text-start text-sm hover:bg-brand-50">
                                     <span><span class="font-medium">{{ $p->displayName() }}</span> <span class="font-mono text-xs text-slate-500" dir="ltr">{{ $p->sku }}</span></span>
                                     <span class="whitespace-nowrap text-xs">
-                                        @if ($p->track_stock)<span class="{{ ($stock[$p->id]?->available() ?? 0) > 0 ? 'text-emerald-700' : 'text-rose-600' }}">{{ __('Stock') }}: {{ $stock[$p->id]?->available() ?? 0 }}</span> · @endif
+                                        @if ($p->track_stock)@php $avail = $stock->get($p->id)?->available() ?? 0; @endphp<span class="{{ $avail > 0 ? 'text-emerald-700' : 'text-rose-600' }}">{{ __('Stock') }}: {{ $avail }}</span> · @endif
                                         <span class="font-semibold">{{ money($p->selling_price) }}</span>
                                     </span>
                                 </button>
