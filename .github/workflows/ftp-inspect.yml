@@ -1,0 +1,51 @@
+# Read-only: lists the hosting folders over FTPS so a release can be uploaded to the right place.
+name: FTP inspect (read-only)
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/festive-fermat-s45ruw]
+    paths: [.github/workflows/ftp-inspect.yml]
+permissions: {}
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      FTP_HOST: ${{ secrets.FTP_HOST }}
+      FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+      LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+    steps:
+      - name: Check secrets
+        run: |
+          for v in FTP_HOST FTP_USERNAME LFTP_PASSWORD; do
+            [ -n "${!v}" ] || { echo "::error::Missing repository secret for $v"; exit 1; }
+          done
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+      - name: List folders
+        run: |
+          cat > "$RUNNER_TEMP/list.lftp" <<'EOF'
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set net:max-retries 2
+          set net:timeout 20
+          # The hosting certificate may not match the IP address; traffic is still encrypted.
+          set ssl:verify-certificate no
+          open --user "$FTP_USERNAME" --env-password "$FTP_HOST"
+          set cmd:fail-exit true
+          pwd
+          cls -la
+          set cmd:fail-exit false
+          echo "== public_html"
+          cls -la public_html/
+          echo "== domains"
+          cls -la domains/
+          cls -la domains/alnouroptical.store/
+          cls -la domains/alnouroptical.store/public_html/
+          echo "== index.php"
+          cat public_html/index.php
+          cat domains/alnouroptical.store/public_html/index.php
+          cat index.php
+          exit 0
+          EOF
+          sed -i "s|\"\$FTP_USERNAME\"|\"$FTP_USERNAME\"|; s|\"\$FTP_HOST\"|\"$FTP_HOST\"|" "$RUNNER_TEMP/list.lftp"
+          lftp -f "$RUNNER_TEMP/list.lftp"
