@@ -83,11 +83,11 @@ export class Rec {
 
   /** Scroll target into view (smoothly) and ring it. `target` = selector string or Locator. */
   async focus(target, pad = 8) {
-    const loc = typeof target === 'string' ? this.page.locator(target).first() : target.first();
+    const loc = typeof target === 'string' ? this.page.locator(target).first() : target.filter({ visible: true }).first();
     await loc.scrollIntoViewIfNeeded({ timeout: 2500 }).catch(() => {});
     await sleep(350);
-    const box = await loc.boundingBox({ timeout: 2500 });
-    if (!box) return;
+    const box = await loc.boundingBox({ timeout: 2500 }).catch(() => null);
+    if (!box) { console.log('\n   ! target not found'); return; }
     await this.page.evaluate(([b, pad]) => {
       const r = document.getElementById('v-ring');
       Object.assign(r.style, { left: b.x - pad + 'px', top: b.y - pad + 'px', width: b.width + pad * 2 + 'px', height: b.height + pad * 2 + 'px' });
@@ -98,7 +98,7 @@ export class Rec {
   async focusAll(targets, pad = 8) {
     const boxes = [];
     for (const t of targets) {
-      const loc = typeof t === 'string' ? this.page.locator(t).first() : t.first();
+      const loc = typeof t === 'string' ? this.page.locator(t).first() : t.filter({ visible: true }).first();
       await loc.scrollIntoViewIfNeeded({ timeout: 2500 }).catch(() => {});
       const b = await loc.boundingBox({ timeout: 2500 }); if (b) boxes.push(b);
     }
@@ -115,10 +115,10 @@ export class Rec {
 
   /** Move the visible cursor to an element, then click it. */
   async click(target) {
-    const loc = typeof target === 'string' ? this.page.locator(target).first() : target.first();
+    const loc = typeof target === 'string' ? this.page.locator(target).first() : target.filter({ visible: true }).first();
     await loc.scrollIntoViewIfNeeded({ timeout: 2500 }).catch(() => {});
-    const box = await loc.boundingBox({ timeout: 2500 });
-    if (!box) return;
+    const box = await loc.boundingBox({ timeout: 2500 }).catch(() => null);
+    if (!box) { console.log('\n   ! click target not found'); return; }
     const x = box.x + box.width / 2, y = box.y + box.height / 2;
     await this.page.evaluate(([x, y]) => { const c = document.getElementById('v-cur'); c.style.left = x - 13 + 'px'; c.style.top = y - 13 + 'px'; }, [x, y]);
     await sleep(850);
@@ -129,7 +129,7 @@ export class Rec {
   }
 
   async type(target, text, delay = 90) {
-    const loc = typeof target === 'string' ? this.page.locator(target).first() : target.first();
+    const loc = typeof target === 'string' ? this.page.locator(target).first() : target.filter({ visible: true }).first();
     await this.click(loc);
     await loc.pressSequentially(text, { delay });
   }
@@ -148,14 +148,16 @@ export class Rec {
 export async function login(browser, who = 'admin') {
   const file = path.join(OUT, `state-${who}.json`);
   if (fs.existsSync(file)) return file;
-  const creds = who === 'admin' ? ['admin@example.test', 'Demo-Admin-2026'] : ['cashier@example.test', 'Demo-Cashier-2026'];
+  const pw = process.env.VIDEO_DEMO_PASSWORD; // password of the LOCAL demo users (set by the seeders); never commit one
+  if (!pw) throw new Error('Set VIDEO_DEMO_PASSWORD to the demo users password');
+  const creds = who === 'admin' ? ['admin@example.test', pw] : ['cashier@example.test', pw];
   const c = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'ar' });
   const p = await c.newPage();
   await p.goto(BASE + '/dashboard/login');
   await p.fill('input[type=email]', creds[0]);
   await p.fill('input[type=password]', creds[1]);
   await p.keyboard.press('Enter');
-  await p.waitForURL((u) => !u.pathname.endsWith('/login'), { timeout: 30000 });
+  await p.waitForURL((u) => !u.pathname.endsWith('/login'), { timeout: 60000, waitUntil: 'commit' });
   await c.storageState({ path: file });
   await c.close();
   return file;
