@@ -1,5 +1,6 @@
 import './nav';
 import './confirm';
+import './select-menu';
 
 // Registers the service worker (installable app + offline POS) and offers updates when a new
 // version is deployed.

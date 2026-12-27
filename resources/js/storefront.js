@@ -1,4 +1,5 @@
 // Public website: tiny vanilla helpers (no Livewire/Alpine on public pages).
+import './select-menu';
 
 // Home hero offer: real-time 3D sunglasses thrown into the hero card, where they stay. three.js is only downloaded on the
 // home page when WebGL is available; otherwise the hero keeps its normal artwork.

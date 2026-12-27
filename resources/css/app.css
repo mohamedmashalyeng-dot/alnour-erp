@@ -58,6 +58,29 @@
     .form-error { @apply mt-1 text-xs font-medium text-rose-600; }
     input[type='checkbox'], input[type='radio'] { @apply size-4 accent-brand-600; }
 
+    /* Drop-down lists: the closed select gets one chevron on the end side; the open list is our own panel
+       (resources/js/select-menu.js), appended to <body>. */
+    select.form-input:not([multiple]) { @apply cursor-pointer appearance-none bg-no-repeat pe-9; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 7.5l5 5 5-5'/%3E%3C/svg%3E"); background-size: 1.1rem; background-position: right 0.7rem center; }
+    [dir='rtl'] select.form-input:not([multiple]) { background-position: left 0.7rem center; }
+    select.form-input[aria-expanded='true'] { @apply border-brand-500 ring-4 ring-brand-100; }
+    select.form-input:disabled { @apply cursor-not-allowed; }
+
+    .sel-menu { @apply fixed z-[1000] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-sm shadow-xl shadow-slate-900/10 ring-1 ring-slate-900/5; animation: sel-in 0.14s ease-out; }
+    .sel-menu.is-up { animation-name: sel-in-up; }
+    .sel-search { @apply m-2 mb-1 block w-auto rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-100 focus:outline-none; }
+    .sel-list { @apply overflow-y-auto overscroll-contain p-1.5; scrollbar-width: thin; scrollbar-color: rgb(148 163 184 / 0.5) transparent; }
+    .sel-list.is-empty::after { content: '—'; @apply block px-3 py-4 text-center text-slate-400; }
+    .sel-opt { @apply flex cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 font-medium text-slate-700 transition-colors; }
+    .sel-opt[hidden], .sel-group[hidden] { display: none; }
+    .sel-opt.is-active { @apply bg-brand-50 text-ink-900; }
+    .sel-opt.is-selected { @apply bg-brand-100 font-bold text-ink-900; }
+    .sel-opt.is-selected.is-active { @apply bg-brand-200/70; }
+    .sel-opt[aria-disabled='true'] { @apply cursor-not-allowed opacity-40; }
+    .sel-opt-text { @apply min-w-0 flex-1 truncate; }
+    .sel-check { @apply size-4 shrink-0 text-brand-600; }
+    .sel-check svg { @apply size-4; }
+    .sel-group { @apply px-3 pt-2 pb-1 text-xs font-bold text-slate-400; }
+
     /* Buttons */
     .btn, .btn-primary, .btn-secondary, .btn-danger, .btn-success { @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition duration-150 select-none focus:outline-none focus-visible:ring-4 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100; }
     .btn-primary { @apply bg-brand-500 text-ink-900 shadow-sm shadow-brand-500/20 hover:bg-brand-400 focus-visible:ring-brand-200; }
@@ -213,3 +236,6 @@ body.dlg-lock { overflow: hidden; }
     .no-print { display: none !important; }
     body { background: white; }
 }
+
+@keyframes sel-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes sel-in-up { from { opacity: 0; transform: translateY(4px) scale(0.98); } to { opacity: 1; transform: none; } }
