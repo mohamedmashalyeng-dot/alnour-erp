@@ -15,7 +15,8 @@
         .totals td { padding: 4px 6px; }
         .grand td { font-size: 13pt; font-weight: bold; border-top: 2px solid #fe801f; }
         .box { border: 1px solid #e2e8f0; padding: 8px; }
-        @media print { .no-print { display: none; } @page { size: A4; margin: 12mm; } }
+        {{-- mPDF turns this @page rule into a run of blank pages, so it is for the browser view only --}}
+        @unless ($pdf)@media print { .no-print { display: none; } @page { size: A4; margin: 12mm; } }@endunless
     </style>
 </head>
 <body>
