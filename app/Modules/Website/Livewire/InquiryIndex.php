@@ -2,6 +2,7 @@
 
 namespace App\Modules\Website\Livewire;
 
+use App\Modules\Core\Concerns\ExportsTable;
 use App\Modules\Website\Enums\InquiryStatus;
 use App\Modules\Website\Enums\InquiryType;
 use App\Modules\Website\Models\WebsiteInquiry;
@@ -16,7 +17,7 @@ use Livewire\WithPagination;
 #[Title('Website requests')]
 class InquiryIndex extends Component
 {
-    use WithPagination;
+    use ExportsTable, WithPagination;
 
     #[Url]
     public string $status = 'open';
@@ -108,9 +109,14 @@ class InquiryIndex extends Component
         $this->dispatch('toast', message: __('Saved successfully.'));
     }
 
-    public function render(InquiryService $service, SiteInfo $site)
+    protected function exportPermission(): string
     {
-        $q = $service->visibleQuery(auth()->user())->with(['product:id,name,name_en,sku', 'branch:id,name,name_en', 'handler:id,name']);
+        return 'website.inquiries';
+    }
+
+    private function query(InquiryService $service)
+    {
+        $q = $service->visibleQuery(auth()->user());
         match ($this->status) {
             'open' => $q->whereIn('status', [InquiryStatus::New->value, InquiryStatus::Contacted->value]),
             '' => null,
@@ -124,10 +130,31 @@ class InquiryIndex extends Component
             $q->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('phone', 'like', $like));
         }
 
+        return $q->latest('id');
+    }
+
+    protected function exportSpec(): array
+    {
+        $query = $this->query(app(InquiryService::class))->with(['product:id,name,name_en,sku', 'branch:id,name,name_en', 'handler:id,name']);
+
+        return [
+            'title' => 'Website requests',
+            'columns' => [['Date'], ['Type'], ['Status'], ['Name'], ['Phone'], ['Product'], ['Branch'], ['Message'], ['Handled by']],
+            'rows' => $this->exportRows($query, fn (WebsiteInquiry $i) => [
+                $i->created_at?->format('Y-m-d H:i'), $i->type->label(), $i->status->label(), $i->name, $i->phone, $i->product?->displayName(),
+                $i->branch?->displayName(), $i->message, $i->handler?->name,
+            ]),
+        ];
+    }
+
+    public function render(InquiryService $service, SiteInfo $site)
+    {
+        $q = $this->query($service)->with(['product:id,name,name_en,sku', 'branch:id,name,name_en', 'handler:id,name']);
+
         $counts = $service->visibleQuery(auth()->user())->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
 
         return view('livewire.website.inquiries', [
-            'inquiries' => $q->latest('id')->paginate(20),
+            'inquiries' => $q->paginate(20),
             'counts' => $counts,
             'statuses' => InquiryStatus::cases(),
             'types' => InquiryType::cases(),

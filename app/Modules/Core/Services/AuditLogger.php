@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 class AuditLogger
 {
     /** Attributes never written to the audit trail. */
-    private const HIDDEN = ['password', 'remember_token', 'two_factor_secret'];
+    private const HIDDEN = ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_last_step'];
 
     /** Personal/medical attributes: the change is recorded, the value is not. */
     private const REDACTED = ['national_id', 'address', 'emergency_contact_phone', 'medical_notes',

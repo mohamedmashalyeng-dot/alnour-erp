@@ -2,6 +2,7 @@
 
 namespace App\Modules\Treasury\Livewire;
 
+use App\Modules\Core\Concerns\ExportsTable;
 use App\Modules\Branches\Services\BranchAccess;
 use App\Modules\Treasury\Models\BankAccount;
 use App\Modules\Treasury\Services\TreasuryService;
@@ -11,6 +12,8 @@ use Livewire\Component;
 #[Title('Bank accounts')]
 class BankIndex extends Component
 {
+    use ExportsTable;
+
     public bool $showForm = false;
 
     public array $form = ['name' => '', 'bank_name' => '', 'account_number' => '', 'iban' => '', 'branch_id' => ''];
@@ -37,6 +40,24 @@ class BankIndex extends Component
         $this->form = ['name' => '', 'bank_name' => '', 'account_number' => '', 'iban' => '', 'branch_id' => ''];
         $this->showForm = false;
         $this->dispatch('toast', message: __('Saved successfully.'));
+    }
+
+    protected function exportPermission(): string
+    {
+        return auth()->user()->canany(['bank.manage', 'bank.reconcile']) ? 'bank.manage' : 'accounting.view';
+    }
+
+    protected function exportSpec(): array
+    {
+        $treasury = app(TreasuryService::class);
+
+        return [
+            'title' => 'Bank accounts',
+            'columns' => [['Name'], ['Bank'], ['Account number'], ['IBAN'], ['Ledger balance', 'money'], ['Reconciled balance', 'money']],
+            'rows' => BankAccount::orderBy('name')->get()->map(fn (BankAccount $b) => [
+                $b->name, $b->bank_name, $b->account_number, $b->iban, $treasury->balance($b->account_id), $treasury->reconciledBalance($b),
+            ])->all(),
+        ];
     }
 
     public function render(TreasuryService $treasury, BranchAccess $access)

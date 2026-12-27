@@ -1,6 +1,6 @@
 <div>
     <x-page-header :title="__('Payroll')">
-        <x-slot:actions><a href="{{ route('payroll.employees') }}" class="btn-secondary">{{ __('Employees & salaries') }}</a></x-slot:actions>
+        <x-slot:actions><x-export-menu /><a href="{{ route('payroll.employees') }}" class="btn-secondary">{{ __('Employees & salaries') }}</a></x-slot:actions>
     </x-page-header>
     @can('payroll.manage')
         <form wire:submit="create" class="card card-body mb-4 flex flex-wrap items-end gap-3">

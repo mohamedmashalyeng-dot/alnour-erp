@@ -2,6 +2,7 @@
 
 namespace App\Modules\HR\Livewire;
 
+use App\Modules\Core\Concerns\ExportsTable;
 use App\Modules\Branches\Services\BranchAccess;
 use App\Modules\HR\Models\LeaveRequest;
 use App\Modules\HR\Services\HrService;
@@ -16,7 +17,7 @@ use Livewire\WithPagination;
 #[Title('Leave requests')]
 class LeaveIndex extends Component
 {
-    use WithPagination;
+    use ExportsTable, WithPagination;
 
     #[Url]
     public string $status = 'pending';
@@ -75,13 +76,35 @@ class LeaveIndex extends Component
         $this->dispatch('toast', message: __('Leave cancelled.'));
     }
 
+    protected function exportPermission(): string
+    {
+        return 'hr.view';
+    }
+
+    private function query(BranchAccess $access)
+    {
+        return LeaveRequest::query()->whereIn('branch_id', $access->allowedIds())
+            ->when($this->status !== '', fn ($q) => $q->where('status', $this->status))->latest('start_date');
+    }
+
+    protected function exportSpec(): array
+    {
+        return [
+            'title' => 'Leave requests',
+            'columns' => [['Employee'], ['Branch'], ['Type'], ['From'], ['Until'], ['Days', 'int'], ['Reason'], ['Status']],
+            'rows' => $this->exportRows($this->query(app(BranchAccess::class))->with(['employee:id,name', 'branch:id,code']), fn (LeaveRequest $l) => [
+                $l->employee?->name, $l->branch?->code, __('leave.'.$l->type), $l->start_date?->toDateString(), $l->end_date?->toDateString(),
+                $l->days, $l->reason, __('leave.status.'.$l->status),
+            ]),
+        ];
+    }
+
     public function render(BranchAccess $access)
     {
         $ids = $access->allowedIds();
 
         return view('livewire.hr.leave', [
-            'requests' => LeaveRequest::with(['employee:id,name,user_id', 'branch:id,code', 'decider:id,name'])->whereIn('branch_id', $ids)
-                ->when($this->status !== '', fn ($q) => $q->where('status', $this->status))->latest('start_date')->paginate(25),
+            'requests' => $this->query($access)->with(['employee:id,name,user_id', 'branch:id,code', 'decider:id,name'])->paginate(25),
             'employees' => Employee::whereIn('branch_id', $ids)->where('is_active', true)->orderBy('name')->get(['id', 'name']),
         ]);
     }

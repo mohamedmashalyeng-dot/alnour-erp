@@ -18,6 +18,12 @@ return [
     'default' => env('CACHE_STORE', 'database'),
 
     /*
+    | Store used by the rate limiter (login, throttle middleware, bot defence). The file store keeps the
+    | counters out of the database, so floods of junk requests cost no database writes.
+    */
+    'limiter' => env('CACHE_LIMITER_STORE', env('CACHE_STORE', 'database') === 'array' ? 'array' : 'file'),
+
+    /*
     |--------------------------------------------------------------------------
     | Cache Stores
     |--------------------------------------------------------------------------

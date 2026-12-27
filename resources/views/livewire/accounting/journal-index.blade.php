@@ -1,6 +1,7 @@
 <div>
     <x-page-header :title="__('Journal entries')">
         <x-slot:actions>
+            <x-export-menu />
             @can('accounting.journal.create')<a href="{{ route('accounting.journal.create') }}" class="btn-primary"><x-icon name="plus" class="size-4" />{{ __('Manual journal entry') }}</a>@endcan
         </x-slot:actions>
     </x-page-header>

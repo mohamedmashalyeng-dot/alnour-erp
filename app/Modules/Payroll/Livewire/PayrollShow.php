@@ -2,6 +2,7 @@
 
 namespace App\Modules\Payroll\Livewire;
 
+use App\Modules\Core\Concerns\ExportsTable;
 use App\Modules\Branches\Services\BranchAccess;
 use App\Modules\Core\Support\Money;
 use App\Modules\Payroll\Models\PayrollItem;
@@ -15,6 +16,8 @@ use Livewire\Component;
 
 class PayrollShow extends Component
 {
+    use ExportsTable;
+
     #[Locked]
     public int $runId;
 
@@ -67,6 +70,27 @@ class PayrollShow extends Component
     {
         $payroll->pay(PayrollRun::findOrFail($this->runId), $this->source, $this->registerId ? (int) $this->registerId : null, $this->bankId ? (int) $this->bankId : null);
         $this->dispatch('toast', message: __('Salaries paid.'));
+    }
+
+    protected function exportPermission(): string
+    {
+        return 'payroll.view';
+    }
+
+    protected function exportSpec(): array
+    {
+        $run = PayrollRun::with(['items.employee', 'branch'])->findOrFail($this->runId);
+        app(BranchAccess::class)->authorize($run->branch_id);
+
+        return [
+            'title' => 'Payroll',
+            'meta' => [$run->number, $run->branch->displayName().' — '.sprintf('%04d-%02d', $run->year, $run->month), __('payroll.'.$run->status)],
+            'columns' => [['Employee'], ['Job title'], ['Base salary', 'money'], ['Bonuses', 'money'], ['Deductions', 'money'], ['Advance recovery', 'money'], ['Net pay', 'money']],
+            'rows' => $run->items->map(fn ($i) => [
+                $i->employee?->name, $i->employee?->job_title, $i->base_salary, $i->bonuses, $i->deductions, $i->advance_recovery, $i->net_pay,
+            ])->all(),
+            'totals' => [__('Total'), '', $run->items->sum('base_salary'), $run->items->sum('bonuses'), $run->items->sum('deductions'), $run->items->sum('advance_recovery'), $run->total_net],
+        ];
     }
 
     public function render()

@@ -1,6 +1,6 @@
 <div>
     <x-page-header :title="__('Prescriptions')" :subtitle="__('Confidential medical records. A prescription is never edited: void it and create a new one to correct it.')">
-        <x-slot:actions>@can('prescriptions.manage')<button wire:click="create" class="btn-primary"><x-icon name="plus" class="size-4" />{{ __('New prescription') }}</button>@endcan</x-slot:actions>
+        <x-slot:actions><x-export-menu />@can('prescriptions.manage')<button wire:click="create" class="btn-primary"><x-icon name="plus" class="size-4" />{{ __('New prescription') }}</button>@endcan</x-slot:actions>
     </x-page-header>
 
     <div class="card mb-4 p-3"><input wire:model.live.debounce.400ms="search" class="form-input max-w-md" placeholder="{{ __('Search number, customer name or phone') }}"></div>

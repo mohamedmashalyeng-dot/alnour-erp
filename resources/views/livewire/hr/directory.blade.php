@@ -1,6 +1,7 @@
 <div>
     <x-page-header :title="__('Employees')" :subtitle="__('HR directory. Salaries and personal identifiers are shown only to authorized users.')">
         <x-slot:actions>
+            <x-export-menu />
             <a href="{{ route('hr.attendance') }}" class="btn-secondary">{{ __('Attendance') }}</a>
             <a href="{{ route('hr.leave') }}" class="btn-secondary">{{ __('Leave requests') }}</a>
             @can('payroll.manage')<a href="{{ route('payroll.employees') }}" class="btn-primary"><x-icon name="plus" class="size-4" />{{ __('New employee') }}</a>@endcan

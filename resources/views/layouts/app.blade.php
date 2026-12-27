@@ -185,6 +185,9 @@
                             <button type="button" class="menu-item" @click="open = false; sidebar = true; $dispatch('nav-edit')">
                                 <x-icon name="adjustments" class="size-5 text-slate-400" /> {{ __('Customize menu') }}
                             </button>
+                            <a href="{{ route('account.security') }}" class="menu-item">
+                                <x-icon name="shield" class="size-5 text-slate-400" /> {{ __('Account security') }}
+                            </a>
                             <a href="{{ route('locale', $isRtl ? 'en' : 'ar') }}" class="menu-item">
                                 <span class="flex size-5 items-center justify-center text-xs font-bold text-slate-400">{{ $isRtl ? 'EN' : 'ع' }}</span> {{ $isRtl ? 'English' : 'العربية' }}
                             </a>

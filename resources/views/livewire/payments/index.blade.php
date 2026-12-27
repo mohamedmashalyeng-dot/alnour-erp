@@ -1,5 +1,7 @@
 <div>
-    <x-page-header :title="__('Payments')" :subtitle="__('Register of all money received and paid.')" />
+    <x-page-header :title="__('Payments')" :subtitle="__('Register of all money received and paid.')">
+        <x-slot:actions><x-export-menu /></x-slot:actions>
+    </x-page-header>
     <div class="mb-4 grid gap-4 sm:grid-cols-3">
         <x-stat :label="__('Received')" :value="money((int) $totals->received)" icon="cash" tone="emerald" />
         <x-stat :label="__('Paid / refunded')" :value="money((int) $totals->paid)" icon="cash" tone="rose" />

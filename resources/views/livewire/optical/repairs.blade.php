@@ -1,6 +1,6 @@
 <div>
     <x-page-header :title="__('Repairs')" :subtitle="__('Intake, workshop status and delivery. Charged repairs are invoiced through the sales engine.')">
-        <x-slot:actions>@can('repairs.manage')<button wire:click="create" class="btn-primary"><x-icon name="plus" class="size-4" />{{ __('New repair') }}</button>@endcan</x-slot:actions>
+        <x-slot:actions><x-export-menu />@can('repairs.manage')<button wire:click="create" class="btn-primary"><x-icon name="plus" class="size-4" />{{ __('New repair') }}</button>@endcan</x-slot:actions>
     </x-page-header>
     <div class="mb-3 flex flex-wrap gap-2">
         @foreach (['open' => __('Open'), 'received' => __('repair.received'), 'in_progress' => __('repair.in_progress'), 'ready' => __('repair.ready'), 'delivered' => __('repair.delivered'), 'cancelled' => __('repair.cancelled'), '' => __('All')] as $k => $label)

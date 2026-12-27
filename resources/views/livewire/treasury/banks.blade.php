@@ -1,6 +1,7 @@
 <div>
     <x-page-header :title="__('Bank accounts')">
         <x-slot:actions>
+            <x-export-menu />
             @can('bank.manage')<button wire:click="$set('showForm', true)" class="btn-primary"><x-icon name="plus" class="size-4" />{{ __('New bank account') }}</button>@endcan
             @canany(['cash.manage', 'bank.manage'])<a href="{{ route('cash.index') }}" class="btn-secondary">{{ __('Deposit / withdrawal / transfer') }}</a>@endcanany
         </x-slot:actions>

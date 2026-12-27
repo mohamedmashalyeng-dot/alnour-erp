@@ -2,6 +2,7 @@
 
 namespace App\Modules\Treasury\Livewire;
 
+use App\Modules\Core\Concerns\ExportsTable;
 use App\Modules\Accounting\Models\Account;
 use App\Modules\Branches\Models\Branch;
 use App\Modules\Branches\Services\BranchAccess;
@@ -24,6 +25,8 @@ use Livewire\Component;
 #[Title('Cash management')]
 class CashIndex extends Component
 {
+    use ExportsTable;
+
     public string $openFloat = '';
 
     public ?int $openRegisterId = null;
@@ -132,6 +135,26 @@ class CashIndex extends Component
         }
 
         return Money::parse($v);
+    }
+
+    protected function exportPermission(): string
+    {
+        return auth()->user()->can('cash.view') ? 'cash.view' : (auth()->user()->can('cash.manage') ? 'cash.manage' : 'cash.shift');
+    }
+
+    protected function exportSpec(): array
+    {
+        $treasury = app(TreasuryService::class);
+        $registers = CashRegister::with(['branch:id,code,name,name_en', 'shifts' => fn ($q) => $q->where('status', 'open')->with('user:id,name')])
+            ->whereIn('branch_id', app(BranchAccess::class)->allowedIds())->orderBy('branch_id')->get();
+
+        return [
+            'title' => 'Cash management',
+            'columns' => [['Branch'], ['Register'], ['Ledger balance', 'money'], ['Open shift']],
+            'rows' => $registers->map(fn (CashRegister $r) => [
+                $r->branch?->displayName(), $r->name, $treasury->balance($r->account_id), $r->shifts->first()?->user?->name,
+            ])->all(),
+        ];
     }
 
     public function render(TreasuryService $treasury, BranchAccess $access)

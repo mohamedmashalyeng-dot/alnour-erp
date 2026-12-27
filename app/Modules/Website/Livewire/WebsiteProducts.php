@@ -2,6 +2,7 @@
 
 namespace App\Modules\Website\Livewire;
 
+use App\Modules\Core\Concerns\ExportsTable;
 use App\Modules\Catalog\Enums\ProductType;
 use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\Category;
@@ -16,7 +17,7 @@ use Livewire\WithPagination;
 #[Title('Website products')]
 class WebsiteProducts extends Component
 {
-    use WithPagination;
+    use ExportsTable, WithPagination;
 
     #[Url]
     public string $search = '';
@@ -81,10 +82,14 @@ class WebsiteProducts extends Component
         $this->dispatch('toast', message: __(':count products updated.', ['count' => $n]));
     }
 
-    public function render()
+    protected function exportPermission(): string
+    {
+        return 'website.manage';
+    }
+
+    private function query()
     {
         $q = Product::query()->active()->where('product_type', '!=', ProductType::Service->value)
-            ->with(['primaryImage', 'brand:id,name,name_en', 'category:id,name,name_en'])
             ->withSum('inventory as stock', 'quantity')
             ->search($this->search);
         match ($this->show) {
@@ -100,8 +105,25 @@ class WebsiteProducts extends Component
             $q->where('brand_id', (int) $this->brand);
         }
 
+        return $q->orderByDesc('show_on_website')->orderByDesc('id');
+    }
+
+    protected function exportSpec(): array
+    {
+        return [
+            'title' => 'Website products',
+            'columns' => [['Product'], ['SKU'], ['Category'], ['Brand'], ['Price', 'money'], ['Stock', 'int'], ['On website'], ['Featured']],
+            'rows' => $this->exportRows($this->query()->with(['brand:id,name,name_en', 'category:id,name,name_en']), fn (Product $p) => [
+                $p->displayName(), $p->sku, $p->category?->displayName(), $p->brand?->displayName(), $p->selling_price, (int) $p->stock,
+                $p->show_on_website ? __('Yes') : __('No'), $p->website_featured ? __('Yes') : __('No'),
+            ]),
+        ];
+    }
+
+    public function render()
+    {
         return view('livewire.website.products', [
-            'products' => $q->orderByDesc('show_on_website')->orderByDesc('id')->paginate(25),
+            'products' => $this->query()->with(['primaryImage', 'brand:id,name,name_en', 'category:id,name,name_en'])->paginate(25),
             'publishedCount' => Product::active()->where('show_on_website', true)->count(),
             'categories' => Category::where('is_active', true)->orderBy('name')->get(['id', 'name', 'name_en']),
             'brands' => Brand::where('is_active', true)->orderBy('name')->get(['id', 'name', 'name_en']),

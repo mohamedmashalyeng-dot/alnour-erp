@@ -2,6 +2,7 @@
 
 namespace App\Modules\Suppliers\Livewire;
 
+use App\Modules\Core\Concerns\ExportsTable;
 use App\Modules\Branches\Services\BranchAccess;
 use App\Modules\Core\Support\Money;
 use App\Modules\Payments\Enums\PaymentMethod;
@@ -17,6 +18,8 @@ use Livewire\Component;
 
 class SupplierShow extends Component
 {
+    use ExportsTable;
+
     #[Locked]
     public int $supplierId;
 
@@ -59,6 +62,53 @@ class SupplierShow extends Component
         $this->payment['amount'] = '';
         $this->payment['reference'] = '';
         $this->dispatch('toast', message: __('Payment recorded.'));
+    }
+
+    protected function exportPermission(): string
+    {
+        return 'suppliers.view';
+    }
+
+    protected function exportSpec(): array
+    {
+        $supplier = Supplier::findOrFail($this->supplierId);
+
+        if ($this->tab === 'statement') {
+            abort_unless(auth()->user()->can('reports.financial') || auth()->user()->can('supplier-payments.record'), 403);
+            $statement = app(SupplierLedger::class)->statement($supplier);
+
+            return [
+                'title' => 'Supplier statement',
+                'meta' => array_filter([$supplier->name, $supplier->company_name]),
+                'columns' => [['Date'], ['Reference'], ['Description'], ['Paid', 'money'], ['Purchases', 'money'], ['Balance', 'money']],
+                'rows' => $this->statementRows($statement),
+                'totals' => [null, null, __('Closing balance'), null, null, $statement['closing']],
+            ];
+        }
+
+        $query = PurchaseOrder::with('branch:id,code')->where('supplier_id', $supplier->id)
+            ->whereIn('branch_id', app(BranchAccess::class)->allowedIds())->latest('id');
+
+        return [
+            'title' => 'Purchase orders',
+            'meta' => array_filter([$supplier->name, $supplier->company_name]),
+            'columns' => [['Number'], ['Date'], ['Supplier invoice'], ['Branch'], ['Total', 'money'], ['Paid', 'money'], ['Balance', 'money'], ['Status']],
+            'rows' => $this->exportRows($query, fn (PurchaseOrder $po) => [
+                $po->number, $po->order_date?->format('Y-m-d'), $po->supplier_invoice_number, $po->branch?->code,
+                $po->total, $po->paid_amount, $po->total - $po->paid_amount, $po->status->label(),
+            ]),
+        ];
+    }
+
+    /** Statement rows shared by the customer and supplier exports. */
+    private function statementRows(array $statement): array
+    {
+        $rows = [[null, null, __('Opening balance'), null, null, $statement['opening']]];
+        foreach ($statement['rows'] as $row) {
+            $rows[] = [$row['date']->format('Y-m-d H:i'), $row['reference'], $row['description'], $row['debit'] ?: null, $row['credit'] ?: null, $row['balance']];
+        }
+
+        return $rows;
     }
 
     public function render(SupplierLedger $ledger, BranchAccess $access)

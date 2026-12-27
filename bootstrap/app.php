@@ -1,7 +1,10 @@
 <?php
 
+use App\Http\Middleware\DefendAgainstBots;
 use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\PseudoCron;
+use App\Http\Middleware\RequireTwoFactorForAdmins;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\TrustConfiguredProxies;
@@ -10,6 +13,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -18,11 +22,17 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Hostile/useless requests are refused before the session starts (no session row, no database work).
+        $middleware->prepend(DefendAgainstBots::class);
         $middleware->web(append: [
             SetLocale::class,
             EnsureUserIsActive::class,
             SecurityHeaders::class,
             EnsureFeatureEnabled::class,
+            // Per-IP / per-user ceiling for every web request (Livewire calls included); see AppServiceProvider.
+            ThrottleRequests::class.':web',
+            RequireTwoFactorForAdmins::class,
+            PseudoCron::class,
         ]);
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('dashboard'));

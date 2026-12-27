@@ -136,6 +136,20 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('sensitive', function (Request $request) {
             return Limit::perMinute(30)->by($request->user()?->id ?: $request->ip());
         });
+        // Ceiling for every web request: generous for staff (a busy POS makes many Livewire calls),
+        // tight for anonymous visitors, which is where scrapers and scanners live.
+        RateLimiter::for('web', function (Request $request) {
+            return $request->user()
+                ? Limit::perMinute(600)->by('u'.$request->user()->id)
+                : Limit::perMinute(90)->by('ip'.$request->ip());
+        });
+        // Public catalogue pages: a person browsing never needs more than this.
+        RateLimiter::for('storefront', function (Request $request) {
+            return Limit::perMinute(45)->by('sf'.$request->ip());
+        });
+        RateLimiter::for('sitemap', function (Request $request) {
+            return Limit::perMinute(6)->by('sm'.$request->ip());
+        });
 
         // Permission helper usable in Blade as @canany / @can; also expose a sidebar gate.
         Gate::define('access-any-branch', fn (User $user) => app(BranchAccess::class)->allowedIds($user) !== []);

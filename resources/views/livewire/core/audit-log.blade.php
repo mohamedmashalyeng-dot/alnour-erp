@@ -1,5 +1,7 @@
 <div>
-    <x-page-header :title="__('Audit log')" :subtitle="__('Immutable record of sensitive actions.')" />
+    <x-page-header :title="__('Audit log')" :subtitle="__('Immutable record of sensitive actions.')">
+        <x-slot:actions><x-export-menu /></x-slot:actions>
+    </x-page-header>
     <div class="card">
         <div class="border-b border-slate-200 p-3">
             <select wire:model.live="event" class="form-input max-w-xs">

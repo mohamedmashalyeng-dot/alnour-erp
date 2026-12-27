@@ -1,6 +1,7 @@
 <div>
     <x-page-header :title="__('Branch expenses')" :subtitle="__('What each branch spent, by category: rent, electricity, in-store expenses and the rest.')">
         <x-slot:actions>
+            <x-export-menu />
             <a href="{{ route('expenses.index') }}" class="btn-secondary">{{ __('Expenses') }}</a>
             @can('expenses.create')<a href="{{ route('expenses.create') }}" class="btn-primary"><x-icon name="plus" class="size-4" />{{ __('New expense') }}</a>@endcan
         </x-slot:actions>

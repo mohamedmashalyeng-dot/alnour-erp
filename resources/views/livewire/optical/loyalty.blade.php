@@ -1,5 +1,7 @@
 <div>
-    <x-page-header :title="__('Loyalty program')" :subtitle="__('Points are earned on completed sales and redeemed as an invoice discount at the POS.')" />
+    <x-page-header :title="__('Loyalty program')" :subtitle="__('Points are earned on completed sales and redeemed as an invoice discount at the POS.')">
+        <x-slot:actions><x-export-menu /></x-slot:actions>
+    </x-page-header>
     @if (! $enabled)
         <div class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{{ __('The loyalty program is disabled. An administrator can enable it in Settings.') }}</div>
     @endif

@@ -2,11 +2,13 @@
 
 namespace App\Modules\Users\Livewire;
 
+use App\Modules\Core\Concerns\ExportsTable;
 use App\Models\User;
 use App\Modules\Branches\Models\Branch;
 use App\Modules\Branches\Services\BranchAccess;
 use App\Modules\Core\Permissions;
 use App\Modules\Core\Services\AuditLogger;
+use App\Modules\Users\Services\TwoFactorService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -19,7 +21,7 @@ use Livewire\WithPagination;
 #[Title('Users')]
 class UserIndex extends Component
 {
-    use WithPagination;
+    use ExportsTable, WithPagination;
 
     #[Url]
     public string $search = '';
@@ -149,6 +151,17 @@ class UserIndex extends Component
         return $roles;
     }
 
+    /** Lost phone: remove the second factor so the person can sign in and enrol again. */
+    public function resetTwoFactor(TwoFactorService $twoFactor): void
+    {
+        $this->authorize('users.manage');
+        $user = User::findOrFail((int) $this->editingId);
+        $this->guardSuperAdmin($user);
+        $twoFactor->reset($user);
+        session()->flash('status', __('Two-factor authentication was reset for :name.', ['name' => $user->name]));
+        $this->showForm = false;
+    }
+
     private function guardSuperAdmin(User $user): void
     {
         if ($user->isSuperAdmin() && ! auth()->user()->isSuperAdmin()) {
@@ -163,20 +176,44 @@ class UserIndex extends Component
         $this->resetValidation();
     }
 
+    protected function exportPermission(): string
+    {
+        return 'users.view';
+    }
+
+    private function query(BranchAccess $access)
+    {
+        $allowed = $access->allowedIds();
+
+        return User::query()
+            ->when(! auth()->user()->canAccessAllBranches(), fn ($q) => $q->whereHas('branches', fn ($b) => $b->whereIn('branches.id', $allowed)))
+            ->when($this->search !== '', fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', "%{$this->search}%")->orWhere('email', 'like', "%{$this->search}%")))
+            ->orderBy('name');
+    }
+
+    protected function exportSpec(): array
+    {
+        return [
+            'title' => 'Users',
+            'columns' => [['Name'], ['Email'], ['Role'], ['Branches'], ['Last login'], ['Status']],
+            'rows' => $this->exportRows($this->query(app(BranchAccess::class))->with(['roles', 'branches:id,code']), fn (User $u) => [
+                $u->name, $u->email, $u->roles->map(fn ($r) => __('role.'.$r->name))->join('، '),
+                $u->isSuperAdmin() ? __('All branches') : $u->branches->map->code->join(', '),
+                $u->last_login_at?->format('Y-m-d H:i'), $u->is_active ? __('Active') : __('Inactive'),
+            ]),
+        ];
+    }
+
     public function render(BranchAccess $access)
     {
         $allowed = $access->allowedIds();
-        $users = User::query()
-            ->with(['roles', 'branches:id,code,name,name_en'])
-            ->when(! auth()->user()->canAccessAllBranches(), fn ($q) => $q->whereHas('branches', fn ($b) => $b->whereIn('branches.id', $allowed)))
-            ->when($this->search !== '', fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', "%{$this->search}%")->orWhere('email', 'like', "%{$this->search}%")))
-            ->orderBy('name')
-            ->paginate(20);
+        $users = $this->query($access)->with(['roles', 'branches:id,code,name,name_en'])->paginate(20);
 
         return view('livewire.users.index', [
             'users' => $users,
             'branches' => Branch::whereIn('id', $allowed)->orderBy('code')->get(),
             'roles' => $this->assignableRoles(),
+            'editingHasTwoFactor' => $this->editingId ? (bool) User::find($this->editingId)?->hasTwoFactor() : false,
         ]);
     }
 }

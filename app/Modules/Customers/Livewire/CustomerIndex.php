@@ -2,6 +2,7 @@
 
 namespace App\Modules\Customers\Livewire;
 
+use App\Modules\Core\Concerns\ExportsTable;
 use App\Modules\Branches\Services\BranchAccess;
 use App\Modules\Core\Services\AuditLogger;
 use App\Modules\Customers\Models\Customer;
@@ -16,7 +17,7 @@ use Livewire\WithPagination;
 #[Title('Customers')]
 class CustomerIndex extends Component
 {
-    use WithPagination;
+    use ExportsTable, WithPagination;
 
     #[Url]
     public string $search = '';
@@ -94,7 +95,12 @@ class CustomerIndex extends Component
         $this->resetValidation();
     }
 
-    public function render(CustomerLedger $ledger)
+    protected function exportPermission(): string
+    {
+        return 'customers.view';
+    }
+
+    private function query(CustomerLedger $ledger)
     {
         $query = Customer::query()
             ->when($this->search !== '', fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', "%{$this->search}%")
@@ -105,6 +111,27 @@ class CustomerIndex extends Component
             $ledger->onlyWithBalance($query);
         }
 
-        return view('livewire.customers.index', ['customers' => $query->paginate(25), 'canFinance' => auth()->user()->can('reports.financial') || auth()->user()->can('payments.record')]);
+        return $query;
+    }
+
+    protected function exportSpec(): array
+    {
+        return [
+            'title' => 'Customers',
+            'meta' => array_filter([
+                $this->search !== '' ? __('Search').': '.$this->search : null,
+                $this->withBalance ? __('Outstanding balance only') : null,
+            ]),
+            'columns' => [['Name'], ['Phone'], ['Email'], ['Address'], ['Total purchases', 'money'], ['Outstanding balance', 'money'], ['Status']],
+            'rows' => $this->exportRows($this->query(app(CustomerLedger::class)), fn (Customer $c) => [
+                $c->name, $c->phone, $c->email, $c->address, (int) $c->total_purchases, (int) $c->balance,
+                $c->is_active ? __('Active') : __('Inactive'),
+            ]),
+        ];
+    }
+
+    public function render(CustomerLedger $ledger)
+    {
+        return view('livewire.customers.index', ['customers' => $this->query($ledger)->paginate(25), 'canFinance' => auth()->user()->can('reports.financial') || auth()->user()->can('payments.record')]);
     }
 }

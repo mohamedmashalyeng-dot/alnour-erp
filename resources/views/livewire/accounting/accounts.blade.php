@@ -1,6 +1,7 @@
 <div>
     <x-page-header :title="__('Chart of accounts')">
         <x-slot:actions>
+            <x-export-menu />
             <select wire:model.live="branch" class="form-input w-auto" aria-label="{{ __('Branch') }}">
                 @if ($canAll)<option value="0">{{ __('All branches') }}</option>@endif
                 @foreach ($branchOptions as $b)<option value="{{ $b->id }}">{{ $b->displayName() }}</option>@endforeach

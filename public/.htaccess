@@ -1,9 +1,60 @@
+# ---------------------------------------------------------------------------
+# Hardening + performance. Every block is wrapped in <IfModule> so a module
+# the host does not provide is skipped instead of causing a 500.
+# ---------------------------------------------------------------------------
+
+ServerSignature Off
+
+<IfModule mod_headers.c>
+    Header always unset X-Powered-By
+    Header unset X-Powered-By
+</IfModule>
+
+# --- Compression: fewer bytes per request -----------------------------------
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml application/xml application/javascript text/javascript application/json application/manifest+json image/svg+xml
+</IfModule>
+
+# --- Browser caching: static files are fetched once, not on every page ------
+# (Vite output in /build is content-hashed, so a year is safe; a change gets a new file name.)
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 1 year"
+    ExpiresByType application/javascript "access plus 1 year"
+    ExpiresByType text/javascript "access plus 1 year"
+    ExpiresByType font/woff2 "access plus 1 year"
+    ExpiresByType font/woff "access plus 1 year"
+    ExpiresByType image/svg+xml "access plus 1 month"
+    ExpiresByType image/png "access plus 1 month"
+    ExpiresByType image/jpeg "access plus 1 month"
+    ExpiresByType image/webp "access plus 1 month"
+    ExpiresByType image/x-icon "access plus 1 month"
+</IfModule>
+<IfModule mod_headers.c>
+    # The service worker and manifest must always be revalidated, or updates never reach the devices.
+    <FilesMatch "^(sw\.js|manifest\.webmanifest|offline\.html)$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+</IfModule>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes
     </IfModule>
 
     RewriteEngine On
+
+    # --- Refuse scanners before PHP even starts (costs no CPU, no database) ---
+    # Attack tools and resource-hungry SEO crawlers
+    RewriteCond %{HTTP_USER_AGENT} (sqlmap|nikto|nmap|masscan|acunetix|nessus|openvas|wpscan|dirbuster|gobuster|feroxbuster|nuclei|zgrab|havij|netsparker|whatweb|hydra|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|dataforseobot|blexbot|serpstatbot|megaindex) [NC]
+    RewriteRule ^ - [F,L]
+
+    # Files and folders that only exist on other stacks (WordPress, phpMyAdmin, …) or that are never public
+    RewriteRule (^|/)(wp-[a-z0-9_-]+(\.php)?|xmlrpc\.php|wlwmanifest\.xml|phpmyadmin|pma|myadmin|adminer|cgi-bin|boaform|vendor|node_modules|storage/(logs|framework|app))(/|$) - [F,L,NC]
+    # Dot-files (.env, .git, .htpasswd, …) except /.well-known (certificates)
+    RewriteRule (^|/)\.(?!well-known) - [F,L]
+    # Backups, dumps, logs and source archives must never be downloadable
+    RewriteRule \.(env|sql|sqlite|bak|backup|old|orig|swp|log|ini|ndjson|gz|tgz|tar|zip|7z|rar|sh|yml|yaml|lock|dist)$ - [F,L,NC]
 
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .

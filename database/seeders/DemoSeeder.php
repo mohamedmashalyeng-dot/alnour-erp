@@ -31,11 +31,20 @@ class DemoSeeder extends Seeder
             ['code' => 'B03', 'name' => 'فرع جدة', 'name_en' => 'Jeddah Branch', 'city' => 'جدة'],
         ])->map(fn ($b) => Branch::firstOrCreate(['code' => $b['code']], $b));
 
-        $admin = User::firstOrCreate(['email' => 'admin@example.test'], ['name' => 'Demo Admin', 'password' => 'Demo-Admin-2026', 'locale' => 'ar']);
+        // Never a fixed password: this repository may be public, and a published demo password is a skeleton key.
+        $adminPassword = IlluminateSupportStr::password(20, symbols: false);
+        $cashierPassword = IlluminateSupportStr::password(20, symbols: false);
+        $admin = User::firstOrCreate(['email' => 'admin@example.test'], ['name' => 'Demo Admin', 'password' => $adminPassword, 'locale' => 'ar']);
+        if ($admin->wasRecentlyCreated) {
+            $this->command?->warn('Demo admin created: admin@example.test / '.$adminPassword.'  (shown once)');
+        }
         $admin->assignRole(Permissions::SUPER_ADMIN_ROLE);
         $admin->branches()->syncWithoutDetaching($branches->pluck('id'));
 
-        $cashier = User::firstOrCreate(['email' => 'cashier@example.test'], ['name' => 'Demo Cashier', 'password' => 'Demo-Cashier-2026', 'locale' => 'ar', 'default_branch_id' => $branches[0]->id]);
+        $cashier = User::firstOrCreate(['email' => 'cashier@example.test'], ['name' => 'Demo Cashier', 'password' => $cashierPassword, 'locale' => 'ar', 'default_branch_id' => $branches[0]->id]);
+        if ($cashier->wasRecentlyCreated) {
+            $this->command?->warn('Demo cashier created: cashier@example.test / '.$cashierPassword.'  (shown once)');
+        }
         $cashier->syncRoles(['cashier']);
         $cashier->branches()->sync([$branches[0]->id]);
 

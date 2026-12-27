@@ -2,6 +2,7 @@
 
 namespace App\Modules\Sales\Livewire;
 
+use App\Modules\Core\Concerns\ExportsTable;
 use App\Modules\Branches\Services\BranchAccess;
 use App\Modules\Core\Support\Money;
 use App\Modules\Payments\Enums\PaymentMethod;
@@ -26,7 +27,7 @@ use Livewire\WithPagination;
 #[Title('Deliveries')]
 class DeliveryIndex extends Component
 {
-    use WithPagination;
+    use ExportsTable, WithPagination;
 
     /** open (pending + ready) | pending | ready | overdue | delivered */
     #[Url]
@@ -141,6 +142,56 @@ class DeliveryIndex extends Component
         return $access->allowedIds();
     }
 
+    protected function exportPermission(): string
+    {
+        return 'sales.view';
+    }
+
+    /** The invoices of the selected tab (open / overdue / delivered ...), branch-checked. */
+    private function listQuery(BranchAccess $access): Builder
+    {
+        $branchIds = $this->branchIds($access);
+        $today = today()->toDateString();
+
+        return Sale::query()->whereIn('branch_id', $branchIds)
+            ->whereIn('status', [SaleStatus::Completed->value, SaleStatus::PartiallyPaid->value])
+            ->when($this->tab === 'open', fn ($q) => $q->whereIn('delivery_status', DeliveryStatus::open()))
+            ->when(in_array($this->tab, ['pending', 'ready'], true), fn ($q) => $q->where('delivery_status', $this->tab))
+            ->when($this->tab === 'overdue', fn ($q) => $q->whereIn('delivery_status', DeliveryStatus::open())
+                ->whereNotNull('delivery_due_on')->where('delivery_due_on', '<', $today))
+            // Delivered tab: invoices handed over later through this page (counter sales have no delivered_at).
+            ->when($this->tab === 'delivered', fn ($q) => $q->where('delivery_status', DeliveryStatus::Delivered->value)->whereNotNull('delivered_at'))
+            ->when(trim($this->search) !== '', function ($q) {
+                $term = '%'.trim($this->search).'%';
+                $q->where(fn ($w) => $w->where('invoice_number', 'like', $term)
+                    ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', $term)->orWhere('phone', 'like', $term)));
+            })
+            ->when($this->tab === 'delivered',
+                fn ($q) => $q->latest('delivered_at')->latest('id'),
+                fn ($q) => $q->orderByRaw('delivery_due_on IS NULL')->orderBy('delivery_due_on')->orderBy('sold_at'));
+    }
+
+    protected function exportSpec(): array
+    {
+        $delivered = $this->tab === 'delivered';
+        $query = $this->listQuery(app(BranchAccess::class))
+            ->with(['branch:id,code', 'customer:id,name,phone', 'deliverer:id,name', 'items:id,sale_id,product_name,quantity']);
+
+        return [
+            'title' => 'Deliveries',
+            'meta' => [['open' => __('All pending deliveries'), 'pending' => __('Awaiting delivery'), 'ready' => __('Ready for pickup'), 'overdue' => __('Overdue deliveries'), 'delivered' => __('Delivered')][$this->tab] ?? ''],
+            'columns' => [['Invoice'], ['Invoice date'], ['Branch'], ['Customer'], ['Phone'], ['Items'], ['Total', 'money'], ['Paid', 'money'], ['Remaining', 'money'],
+                [$delivered ? 'Delivered on' : 'Delivery date'], ['Status']],
+            'rows' => $this->exportRows($query, fn (Sale $s) => [
+                $s->invoice_number, $s->sold_at?->format('Y-m-d'), $s->branch?->code, $s->customer?->name ?? __('Walk-in customer'), $s->customer?->phone,
+                $s->items->map(fn ($i) => $i->product_name.($i->quantity > 1 ? ' ×'.$i->quantity : ''))->implode('، '),
+                $s->total, $s->paid_amount - $s->refunded_amount, max(0, $s->balanceDue()),
+                $delivered ? $s->delivered_at?->format('Y-m-d H:i') : $s->delivery_due_on?->toDateString(),
+                $s->delivery_status->label(),
+            ]),
+        ];
+    }
+
     public function render(BranchAccess $access)
     {
         $branchIds = $this->branchIds($access);
@@ -157,23 +208,10 @@ class DeliveryIndex extends Component
             'to_collect' => (int) (clone $open)->whereRaw("$balance > 0")->sum(DB::raw($balance)),
         ];
 
-        $sales = $live()
+        $sales = $this->listQuery($access)
             ->with(['branch:id,code,name,name_en', 'customer:id,name,phone', 'deliverer:id,name', 'items:id,sale_id,product_name,quantity'])
-            ->when($this->tab === 'open', fn ($q) => $q->whereIn('delivery_status', DeliveryStatus::open()))
-            ->when(in_array($this->tab, ['pending', 'ready'], true), fn ($q) => $q->where('delivery_status', $this->tab))
-            ->when($this->tab === 'overdue', fn ($q) => $q->whereIn('delivery_status', DeliveryStatus::open())
-                ->whereNotNull('delivery_due_on')->where('delivery_due_on', '<', $today))
-            // Delivered tab: invoices handed over later through this page (counter sales have no delivered_at).
-            ->when($this->tab === 'delivered', fn ($q) => $q->where('delivery_status', DeliveryStatus::Delivered->value)->whereNotNull('delivered_at'))
-            ->when(trim($this->search) !== '', function ($q) {
-                $term = '%'.trim($this->search).'%';
-                $q->where(fn ($w) => $w->where('invoice_number', 'like', $term)
-                    ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', $term)->orWhere('phone', 'like', $term)));
-            })
-            ->when($this->tab === 'delivered',
-                fn ($q) => $q->latest('delivered_at')->latest('id'),
-                fn ($q) => $q->orderByRaw('delivery_due_on IS NULL')->orderBy('delivery_due_on')->orderBy('sold_at'))
             ->paginate(30);
+
 
         return view('livewire.sales.deliveries', [
             'sales' => $sales,

@@ -1,6 +1,7 @@
 <div>
     <x-page-header :title="__('Products')">
         <x-slot:actions>
+            <x-export-menu />
             @can('products.print-labels')
                 <button wire:click="printLabels" class="btn-secondary" @disabled(count($selected) === 0)>
                     <x-icon name="printer" class="size-4" />{{ __('Print labels') }} @if (count($selected)) ({{ count($selected) }}) @endif

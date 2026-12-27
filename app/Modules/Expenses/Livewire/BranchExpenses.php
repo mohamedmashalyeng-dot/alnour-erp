@@ -2,6 +2,7 @@
 
 namespace App\Modules\Expenses\Livewire;
 
+use App\Modules\Core\Concerns\ExportsTable;
 use App\Modules\Accounting\Livewire\Concerns\ReportFilters;
 use App\Modules\Branches\Models\Branch;
 use App\Modules\Expenses\Models\Expense;
@@ -20,6 +21,8 @@ use Livewire\WithPagination;
 #[Title('Branch expenses')]
 class BranchExpenses extends Component
 {
+    use ExportsTable;
+
     use ReportFilters, WithPagination;
 
     /** Also count expenses still awaiting approval (approved ones only by default). */
@@ -56,6 +59,39 @@ class BranchExpenses extends Component
         return Expense::query()->whereIn('expenses.branch_id', $branchIds)
             ->whereBetween('expenses.expense_date', [$this->fromDate(), $this->toDate()])
             ->whereIn('expenses.status', $this->pending ? ['approved', 'submitted'] : ['approved']);
+    }
+
+    protected function exportPermission(): string
+    {
+        return 'expenses.view';
+    }
+
+    /** Category x branch totals (what the first table shows). */
+    protected function exportSpec(): array
+    {
+        $ids = $this->branchIds();
+        $branches = Branch::whereIn('id', $ids)->orderBy('code')->get(['id', 'code', 'name', 'name_en']);
+        $matrix = [];
+        foreach ($this->base($ids)->groupBy('expenses.expense_category_id', 'expenses.branch_id')
+            ->selectRaw('expenses.expense_category_id as category_id, expenses.branch_id, SUM(expenses.total) as total')->get() as $c) {
+            $matrix[(int) $c->category_id][(int) $c->branch_id] = (int) $c->total;
+        }
+        $categories = ExpenseCategory::whereIn('id', array_keys($matrix))->get()
+            ->sortByDesc(fn ($cat) => array_sum($matrix[$cat->id]))->values();
+
+        $rows = [];
+        foreach ($categories as $cat) {
+            $rows[] = [$cat->displayName(), ...$branches->map(fn ($b) => $matrix[$cat->id][$b->id] ?? 0)->all(), array_sum($matrix[$cat->id])];
+        }
+        $totals = $branches->map(fn ($b) => array_sum(array_map(fn ($row) => $row[$b->id] ?? 0, $matrix)))->all();
+
+        return [
+            'title' => 'Branch expenses',
+            'meta' => [__('Period').': '.$this->fromDate().' → '.$this->toDate(), $this->pending ? __('Including requests awaiting approval') : __('Approved only')],
+            'columns' => [['Category'], ...$branches->map(fn ($b) => [$b->code, 'money'])->all(), ['Total', 'money']],
+            'rows' => $rows,
+            'totals' => [__('Total'), ...$totals, array_sum($totals)],
+        ];
     }
 
     public function render()

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\HealthController;
 use App\Http\Controllers\SessionController;
 use App\Http\Controllers\UiPreferenceController;
 use App\Livewire\Auth\Login;
@@ -21,10 +22,14 @@ use App\Modules\Inventory\Livewire\TransferCreate;
 use App\Modules\Inventory\Livewire\TransferIndex;
 use App\Modules\Inventory\Livewire\TransferShow;
 use App\Modules\Suppliers\Livewire\SupplierIndex;
+use App\Modules\Users\Livewire\AccountSecurity;
 use App\Modules\Users\Livewire\UserIndex;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/locale/{locale}', [SessionController::class, 'locale'])->name('locale');
+
+// External uptime monitor (UptimeRobot etc.): 200 while the nightly backup is fresh, 503 when it is not. Needs ERP_HEALTH_TOKEN.
+Route::get('/health/backup/{token}', [HealthController::class, 'backup'])->middleware('throttle:30,1')->name('health.backup');
 
 // Public website: the site root "/" (or the root of WEBSITE_DOMAIN when set).
 require __DIR__.'/website.php';
@@ -48,6 +53,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/preferences/pages/show-all', [UiPreferenceController::class, 'showAll'])->middleware('throttle:60,1')->name('preferences.pages.show-all');
 
     Route::get('/', Dashboard::class)->name('dashboard');
+    Route::get('/account/security', AccountSecurity::class)->name('account.security');
 
     // Phase 1 — foundation, catalog, inventory
     Route::get('/branches', BranchIndex::class)->name('branches.index');

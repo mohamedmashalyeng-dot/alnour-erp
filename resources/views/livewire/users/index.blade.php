@@ -1,6 +1,10 @@
 <div>
+    @if (session('status'))
+        <div class="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('status') }}</div>
+    @endif
     <x-page-header :title="__('Users')">
         <x-slot:actions>
+            <x-export-menu />
             @can('users.manage')
                 <button wire:click="create" class="btn-primary"><x-icon name="plus" class="size-4" />{{ __('New user') }}</button>
             @endcan
@@ -98,6 +102,12 @@
             <label class="flex items-center gap-2 self-end text-sm">
                 <input type="checkbox" wire:model="form.is_active" class="rounded border-slate-300 text-brand-600"> {{ __('Active') }}
             </label>
+            @if ($editingHasTwoFactor)
+                <div class="flex items-center justify-between gap-3 rounded-lg bg-slate-50 p-3 text-sm sm:col-span-2">
+                    <span>{{ __('Two-factor authentication is on for this user.') }}</span>
+                    <button type="button" wire:click="resetTwoFactor" wire:confirm="{{ __('Remove the second step for this user? They will have to set it up again.') }}" class="btn-secondary btn-sm text-rose-600">{{ __('Reset two-factor') }}</button>
+                </div>
+            @endif
             <div class="flex justify-end gap-2 sm:col-span-2">
                 <button type="button" class="btn-secondary" @click="open = false">{{ __('Cancel') }}</button>
                 <button type="submit" class="btn-primary">{{ __('Save') }}</button>

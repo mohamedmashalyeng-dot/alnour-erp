@@ -31,10 +31,29 @@ class BackupService
     {
         $dir = storage_path('app/backups');
         if (! is_dir($dir)) {
-            mkdir($dir, 0750, true);
+            mkdir($dir, 0700, true);
+        } elseif ((fileperms($dir) & 0077) !== 0) {
+            // Backups hold the whole business: no other account on a shared server may list or read them.
+            @chmod($dir, 0700);
         }
 
         return $dir;
+    }
+
+    /** Newest backup file (null when there is none) with its age, for the health check and the status command. */
+    public function latest(): ?array
+    {
+        $files = glob($this->directory().'/erp-*.ndjson.gz') ?: [];
+        rsort($files);
+        foreach ($files as $f) {
+            if (is_file($f.'.sha256')) {
+                $at = filemtime($f);
+
+                return ['path' => $f, 'at' => $at, 'age_hours' => round((time() - $at) / 3600, 1), 'bytes' => filesize($f)];
+            }
+        }
+
+        return null;
     }
 
     /** @return list<string> */
@@ -81,9 +100,11 @@ class BackupService
             $counts[$table] = $n;
         }
         gzclose($gz);
+        @chmod($path, 0600);
 
         $checksum = hash_file('sha256', $path);
         file_put_contents($path.'.sha256', $checksum.'  '.basename($path)."\n");
+        @chmod($path.'.sha256', 0600);
         $result = ['path' => $path, 'checksum' => $checksum, 'tables' => $counts, 'bytes' => filesize($path)];
 
         if ($withFiles) {
@@ -117,6 +138,7 @@ class BackupService
             }
         }
         $zip->close();
+        @chmod($zipPath, 0600);
         file_put_contents($zipPath.'.sha256', hash_file('sha256', $zipPath).'  '.basename($zipPath)."\n");
 
         return $zipPath;

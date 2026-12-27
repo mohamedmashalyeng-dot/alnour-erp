@@ -1,6 +1,6 @@
 <div>
     <x-page-header :title="__('Returns & exchanges')">
-        <x-slot:actions><a href="{{ route('returns.create') }}" class="btn-primary"><x-icon name="plus" class="size-4" />{{ __('New return') }}</a></x-slot:actions>
+        <x-slot:actions><x-export-menu /><a href="{{ route('returns.create') }}" class="btn-primary"><x-icon name="plus" class="size-4" />{{ __('New return') }}</a></x-slot:actions>
     </x-page-header>
     <div class="card">
         <div class="flex flex-wrap gap-3 border-b border-slate-200 p-3">

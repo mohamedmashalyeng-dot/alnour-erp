@@ -2,6 +2,7 @@
 
 namespace App\Modules\Inventory\Livewire;
 
+use App\Modules\Core\Concerns\ExportsTable;
 use App\Modules\Branches\Services\BranchAccess;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\Product;
@@ -18,7 +19,7 @@ use Livewire\WithPagination;
 #[Title('Stock levels')]
 class StockIndex extends Component
 {
-    use WithPagination;
+    use ExportsTable, WithPagination;
 
     #[Url]
     public string $search = '';
@@ -80,11 +81,21 @@ class StockIndex extends Component
         }
     }
 
-    public function render(BranchAccess $access)
+    protected function exportPermission(): string
+    {
+        return 'inventory.view';
+    }
+
+    /** @return list<int> */
+    private function branchIds(BranchAccess $access): array
     {
         $this->guardBranch($access);
-        $branchIds = $this->branch ? [$this->branch] : $access->allowedIds();
 
+        return $this->branch ? [$this->branch] : $access->allowedIds();
+    }
+
+    private function rowsQuery(array $branchIds)
+    {
         $agg = DB::table('inventory')
             ->whereIn('branch_id', $branchIds)
             ->groupBy('product_id')
@@ -94,14 +105,44 @@ class StockIndex extends Component
                 DB::raw('SUM(min_stock_level) as min_level'),
                 DB::raw('SUM(CASE WHEN min_stock_level > 0 AND quantity <= min_stock_level THEN 1 ELSE 0 END) as low_rows'));
 
-        $rows = Product::query()
+        return Product::query()
             ->joinSub($agg, 'stock', 'stock.product_id', '=', 'products.id')
-            ->with(['category:id,name,name_en', 'brand:id,name,name_en'])
             ->select('products.*', 'stock.qty', 'stock.reserved', 'stock.min_level', 'stock.low_rows')
             ->search($this->search)
             ->when($this->category !== '', fn ($q) => $q->where('products.category_id', (int) $this->category))
             ->when($this->lowOnly, fn ($q) => $q->where('stock.low_rows', '>', 0))
-            ->orderBy('products.name')
+            ->orderBy('products.name');
+    }
+
+    protected function exportSpec(): array
+    {
+        $access = app(BranchAccess::class);
+        $branchIds = $this->branchIds($access);
+        $cost = auth()->user()->can('products.view-cost');
+        $columns = [['Product'], ['SKU'], ['Barcode'], ['Category'], ['On hand', 'int'], ['Reserved', 'int'], ['Available', 'int'], ['Minimum', 'int']];
+        if ($cost) {
+            array_push($columns, ['Cost price', 'money'], ['Stock value', 'money']);
+        }
+        $branchName = $this->branch ? $access->allowedBranches(activeOnly: false)->firstWhere('id', $this->branch)?->displayName() : __('Combined stock across all branches');
+
+        return [
+            'title' => 'Stock levels',
+            'meta' => array_filter([$branchName, $this->lowOnly ? __('Low stock only') : null, $this->search !== '' ? __('Search').': '.$this->search : null]),
+            'columns' => $columns,
+            'rows' => $this->exportRows($this->rowsQuery($branchIds)->with(['category:id,name,name_en']), fn (Product $r) => [
+                $r->displayName(), $r->sku, $r->barcode, $r->category?->displayName(),
+                (int) $r->qty, (int) $r->reserved, (int) $r->qty - (int) $r->reserved, (int) $r->min_level,
+                ...($cost ? [(int) $r->cost_price, max(0, (int) $r->qty) * (int) $r->cost_price] : []),
+            ]),
+        ];
+    }
+
+    public function render(BranchAccess $access)
+    {
+        $branchIds = $this->branchIds($access);
+
+        $rows = $this->rowsQuery($branchIds)
+            ->with(['category:id,name,name_en', 'brand:id,name,name_en'])
             ->paginate(30);
 
         if ($this->branch) {

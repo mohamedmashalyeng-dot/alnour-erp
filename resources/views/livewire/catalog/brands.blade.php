@@ -1,6 +1,7 @@
 <div>
     <x-page-header :title="__('Brands')">
         <x-slot:actions>
+            <x-export-menu />
             <button wire:click="create" class="btn-primary"><x-icon name="plus" class="size-4" />{{ __('New brand') }}</button>
         </x-slot:actions>
     </x-page-header>

@@ -1,6 +1,7 @@
 <div>
     <x-page-header :title="__('Cash management')" :subtitle="__('Cash registers, cashier shifts and daily reconciliation.')">
         <x-slot:actions>
+            <x-export-menu />
             @canany(['cash.manage', 'bank.manage'])<button wire:click="$set('showMovement', true)" class="btn-primary"><x-icon name="arrows" class="size-4" />{{ __('Deposit / withdrawal / transfer') }}</button>@endcanany
         </x-slot:actions>
     </x-page-header>

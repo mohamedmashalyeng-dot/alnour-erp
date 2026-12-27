@@ -1,6 +1,7 @@
 <div>
     <x-page-header :title="__('Website products')" :subtitle="__('Choose which products appear on the website. Prices and stock come straight from the system.')">
         <x-slot:actions>
+            <x-export-menu />
             <button wire:click="publishInStock" wire:confirm="{{ __('Publish every product that has stock?') }}" class="btn-secondary"><x-icon name="bolt" class="size-4" /> {{ __('Publish all in stock') }}</button>
             <a href="{{ route('shop.products') }}" target="_blank" rel="noopener" class="btn-primary"><x-icon name="eye" class="size-4" /> {{ __('View website') }}</a>
         </x-slot:actions>

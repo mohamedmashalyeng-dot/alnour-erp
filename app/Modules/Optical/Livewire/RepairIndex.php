@@ -2,6 +2,7 @@
 
 namespace App\Modules\Optical\Livewire;
 
+use App\Modules\Core\Concerns\ExportsTable;
 use App\Modules\Branches\Services\BranchAccess;
 use App\Modules\Core\Support\Money;
 use App\Modules\Customers\Models\Customer;
@@ -20,7 +21,7 @@ use Livewire\WithPagination;
 #[Title('Repairs')]
 class RepairIndex extends Component
 {
-    use WithPagination;
+    use ExportsTable, WithPagination;
 
     #[Url]
     public string $status = 'open';
@@ -123,15 +124,35 @@ class RepairIndex extends Component
         }
     }
 
+    protected function exportPermission(): string
+    {
+        return 'repairs.view';
+    }
+
+    private function query(BranchAccess $access)
+    {
+        return RepairOrder::query()->whereIn('branch_id', $access->allowedIds())
+            ->when($this->status === 'open', fn ($q) => $q->whereIn('status', ['received', 'in_progress', 'ready']))
+            ->when(! in_array($this->status, ['open', ''], true), fn ($q) => $q->where('status', $this->status))
+            ->latest('id');
+    }
+
+    protected function exportSpec(): array
+    {
+        return [
+            'title' => 'Repairs',
+            'columns' => [['Number'], ['Customer'], ['Phone'], ['Item'], ['Problem'], ['Cost', 'money'], ['Promised'], ['Branch'], ['Status']],
+            'rows' => $this->exportRows($this->query(app(BranchAccess::class))->with(['customer:id,name,phone', 'branch:id,code']), fn (RepairOrder $o) => [
+                $o->number, $o->customer?->name, $o->customer?->phone, $o->item_description, $o->problem, $o->final_cost ?? $o->estimated_cost,
+                $o->promised_on?->toDateString(), $o->branch?->code, __('repair.'.$o->status),
+            ]),
+        ];
+    }
+
     public function render(BranchAccess $access)
     {
-        $ids = $access->allowedIds();
-
         return view('livewire.optical.repairs', [
-            'orders' => RepairOrder::with(['customer:id,name,phone', 'branch:id,code', 'sale:id,invoice_number', 'claim:id,number'])->whereIn('branch_id', $ids)
-                ->when($this->status === 'open', fn ($q) => $q->whereIn('status', ['received', 'in_progress', 'ready']))
-                ->when(! in_array($this->status, ['open', ''], true), fn ($q) => $q->where('status', $this->status))
-                ->latest('id')->paginate(25),
+            'orders' => $this->query($access)->with(['customer:id,name,phone', 'branch:id,code', 'sale:id,invoice_number', 'claim:id,number'])->paginate(25),
             'branches' => $access->allowedBranches(),
             'customerResults' => mb_strlen(trim($this->customerSearch)) >= 2
                 ? Customer::where('is_active', true)->where('is_walk_in', false)->where(fn ($q) => $q->where('name', 'like', '%'.trim($this->customerSearch).'%')->orWhere('phone', 'like', '%'.trim($this->customerSearch).'%'))->limit(8)->get(['id', 'name', 'phone'])

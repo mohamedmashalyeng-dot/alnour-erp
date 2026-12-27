@@ -4,6 +4,7 @@ namespace App\Modules\Sales\Livewire;
 
 use App\Models\User;
 use App\Modules\Branches\Services\BranchAccess;
+use App\Modules\Core\Concerns\ExportsTable;
 use App\Modules\Customers\Services\CustomerLedger;
 use App\Modules\Payments\Enums\PaymentMethod;
 use App\Modules\Payments\Enums\PaymentStatus;
@@ -17,7 +18,7 @@ use Livewire\WithPagination;
 #[Title('Invoices')]
 class SaleIndex extends Component
 {
-    use WithPagination;
+    use ExportsTable, WithPagination;
 
     /** all | paid | remaining | cancelled */
     #[Url]
@@ -60,7 +61,13 @@ class SaleIndex extends Component
         $this->resetPage();
     }
 
-    public function render(BranchAccess $access)
+    protected function exportPermission(): string
+    {
+        return 'sales.view';
+    }
+
+    /** Branch-scoped, filtered invoices (no tab): shared by the screen, its tab counts and the export. */
+    private function filteredQuery(BranchAccess $access)
     {
         $branchIds = $this->branch ? [$this->branch] : $access->allowedIds();
         if ($this->branch) {
@@ -70,11 +77,7 @@ class SaleIndex extends Component
         }
         $date = fn ($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : null;
 
-        $balance = 'total - returned_amount - paid_amount + refunded_amount';
-        $open = CustomerLedger::OPEN_STATUSES;
-        $tab = in_array($this->tab, ['paid', 'remaining', 'cancelled'], true) ? $this->tab : 'all';
-
-        $filtered = Sale::query()
+        return Sale::query()
             ->whereIn('branch_id', $branchIds)
             ->where('status', '!=', SaleStatus::Draft->value)
             ->when($this->search !== '', function ($q) {
@@ -89,6 +92,64 @@ class SaleIndex extends Component
                 fn ($p) => $p->where('method', $m->value)->where('direction', 'in')))
             ->when($date($this->from), fn ($q, $d) => $q->where('sold_at', '>=', $d.' 00:00:00'))
             ->when($date($this->to), fn ($q, $d) => $q->where('sold_at', '<=', $d.' 23:59:59'));
+    }
+
+    /** Applies the selected tab (all / settled / balance due / cancelled). */
+    private function tabbed($query, string $tab)
+    {
+        $balance = 'total - returned_amount - paid_amount + refunded_amount';
+        $open = CustomerLedger::OPEN_STATUSES;
+
+        return $query
+            ->when($tab === 'paid', fn ($q) => $q->whereIn('status', $open)->whereRaw("($balance) <= 0"))
+            ->when($tab === 'remaining', fn ($q) => $q->whereIn('status', $open)->whereRaw("($balance) > 0"))
+            ->when($tab === 'cancelled', fn ($q) => $q->where('status', SaleStatus::Cancelled->value));
+    }
+
+    private function currentTab(): string
+    {
+        return in_array($this->tab, ['paid', 'remaining', 'cancelled'], true) ? $this->tab : 'all';
+    }
+
+    protected function exportSpec(): array
+    {
+        $query = $this->tabbed($this->filteredQuery(app(BranchAccess::class)), $this->currentTab())
+            ->with(['branch:id,code,name,name_en', 'customer:id,name,phone', 'cashier:id,name', 'allocations.payment:id,method,direction'])
+            ->latest('sold_at')->latest('id');
+
+        return [
+            'title' => 'Invoices',
+            'meta' => array_filter([
+                __('Tab').': '.['all' => __('All invoices'), 'paid' => __('Settled'), 'remaining' => __('With balance due'), 'cancelled' => __('Cancelled')][$this->currentTab()],
+                $this->from !== '' || $this->to !== '' ? __('Period').': '.($this->from ?: '…').' → '.($this->to ?: '…') : null,
+                $this->search !== '' ? __('Search').': '.$this->search : null,
+            ]),
+            'columns' => [['Invoice'], ['Date'], ['Branch'], ['Customer'], ['Phone'], ['Cashier'], ['Status'],
+                ['Total', 'money'], ['Paid', 'money'], ['Balance', 'money'], ['Payment method']],
+            'rows' => $this->exportRows($query, fn (Sale $s) => [
+                $s->invoice_number,
+                $s->sold_at?->format('Y-m-d H:i'),
+                $s->branch?->code,
+                $s->customer?->name ?? __('Walk-in customer'),
+                $s->customer?->phone,
+                $s->cashier?->name,
+                $s->status->label(),
+                $s->total,
+                $s->paid_amount - $s->refunded_amount,
+                $s->status->value === 'cancelled' ? 0 : $s->balanceDue(),
+                $s->allocations->pluck('payment')->filter(fn ($p) => $p && $p->direction === 'in')->map(fn ($p) => $p->method->label())->unique()->implode('، '),
+            ]),
+        ];
+    }
+
+    public function render(BranchAccess $access)
+    {
+        $branchIds = $this->branch ? [$this->branch] : $access->allowedIds();
+        $balance = 'total - returned_amount - paid_amount + refunded_amount';
+        $open = CustomerLedger::OPEN_STATUSES;
+        $tab = $this->currentTab();
+
+        $filtered = $this->filteredQuery($access);
 
         // Counts for the tabs follow the other filters (search, branch, dates...) but not the tab itself.
         $in = implode(',', array_fill(0, count($open), '?'));
@@ -101,11 +162,8 @@ class SaleIndex extends Component
         )->first();
         $counts = ['all' => (int) $row->total_all, 'paid' => (int) $row->paid, 'remaining' => (int) $row->remaining, 'cancelled' => (int) $row->cancelled];
 
-        $sales = (clone $filtered)
+        $sales = $this->tabbed(clone $filtered, $tab)
             ->with(['branch:id,code,name,name_en', 'customer:id,name,phone', 'cashier:id,name', 'allocations.payment:id,method,direction'])
-            ->when($tab === 'paid', fn ($q) => $q->whereIn('status', $open)->whereRaw("($balance) <= 0"))
-            ->when($tab === 'remaining', fn ($q) => $q->whereIn('status', $open)->whereRaw("($balance) > 0"))
-            ->when($tab === 'cancelled', fn ($q) => $q->where('status', SaleStatus::Cancelled->value))
             ->latest('sold_at')->latest('id')
             ->paginate(30);
 

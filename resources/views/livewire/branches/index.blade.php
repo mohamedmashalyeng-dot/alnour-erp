@@ -1,6 +1,7 @@
 <div>
     <x-page-header :title="__('Branches')">
         <x-slot:actions>
+            <x-export-menu />
             @can('branches.manage')
                 <button wire:click="create" class="btn-primary"><x-icon name="plus" class="size-4" />{{ __('New branch') }}</button>
             @endcan

@@ -1,6 +1,7 @@
 <div>
     <x-page-header :title="__('Payroll').' '.$run->number" :subtitle="$run->branch->displayName().' — '.sprintf('%04d-%02d', $run->year, $run->month)">
         <x-slot:actions>
+            <x-export-menu />
             @if ($run->status === 'draft' && auth()->user()->can('payroll.manage'))
                 <button wire:click="approve" wire:confirm="{{ __('Approve this payroll? Salaries will be posted as an expense.') }}" class="btn-success">{{ __('Approve & post') }}</button>
             @endif

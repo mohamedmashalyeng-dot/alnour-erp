@@ -1,6 +1,7 @@
 <div>
     <x-page-header :title="__('Purchase orders')">
         <x-slot:actions>
+            <x-export-menu />
             @can('purchases.create')<a href="{{ route('purchases.create') }}" class="btn-primary"><x-icon name="plus" class="size-4" />{{ __('New purchase order') }}</a>@endcan
         </x-slot:actions>
     </x-page-header>

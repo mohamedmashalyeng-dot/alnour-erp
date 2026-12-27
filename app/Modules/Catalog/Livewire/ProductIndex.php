@@ -3,6 +3,7 @@
 namespace App\Modules\Catalog\Livewire;
 
 use App\Modules\Branches\Services\BranchAccess;
+use App\Modules\Core\Concerns\ExportsTable;
 use App\Modules\Catalog\Enums\ProductType;
 use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\Category;
@@ -17,7 +18,7 @@ use Livewire\WithPagination;
 #[Title('Products')]
 class ProductIndex extends Component
 {
-    use WithPagination;
+    use ExportsTable, WithPagination;
 
     #[Url]
     public string $search = '';
@@ -70,14 +71,17 @@ class ProductIndex extends Component
         return redirect()->route('products.labels', ['ids' => implode(',', array_slice($ids, 0, 200))]);
     }
 
-    public function render(BranchAccess $access)
+    protected function exportPermission(): string
     {
-        $allowed = $access->allowedIds();
-        $current = $access->current();
-        $stockBranches = $current > 0 ? [$current] : $allowed;
+        return 'products.view';
+    }
 
-        $products = Product::query()
-            ->with(['category:id,name,name_en', 'brand:id,name,name_en', 'primaryImage'])
+    private function query(BranchAccess $access)
+    {
+        $current = $access->current();
+        $stockBranches = $current > 0 ? [$current] : $access->allowedIds();
+
+        return Product::query()
             ->addSelect(['stock' => DB::table('inventory')->selectRaw('COALESCE(SUM(quantity),0)')
                 ->whereColumn('inventory.product_id', 'products.id')
                 ->whereIn('branch_id', $stockBranches)])
@@ -87,7 +91,36 @@ class ProductIndex extends Component
             ->when($this->type !== '', fn ($q) => $q->where('product_type', $this->type))
             ->when($this->status === 'active', fn ($q) => $q->where('is_active', true))
             ->when($this->status === 'inactive', fn ($q) => $q->where('is_active', false))
-            ->orderByDesc('id')
+            ->orderByDesc('id');
+    }
+
+    protected function exportSpec(): array
+    {
+        $cost = auth()->user()->can('products.view-cost');
+        $columns = [['Product'], ['SKU'], ['Barcode'], ['Category'], ['Brand'], ['Type']];
+        if ($cost) {
+            $columns[] = ['Purchase price', 'money'];
+        }
+        array_push($columns, ['Selling price', 'money'], ['Stock', 'int'], ['Status']);
+
+        return [
+            'title' => 'Products',
+            'meta' => array_filter([$this->search !== '' ? __('Search').': '.$this->search : null]),
+            'columns' => $columns,
+            'rows' => $this->exportRows($this->query(app(BranchAccess::class))->with(['category:id,name,name_en', 'brand:id,name,name_en']),
+                fn (Product $p) => [
+                    $p->displayName(), $p->sku, $p->barcode, $p->category?->displayName(), $p->brand?->displayName(),
+                    $p->product_type?->label(),
+                    ...($cost ? [$p->purchase_price] : []),
+                    $p->selling_price, $p->track_stock ? (int) $p->stock : null, $p->is_active ? __('Active') : __('Inactive'),
+                ]),
+        ];
+    }
+
+    public function render(BranchAccess $access)
+    {
+        $products = $this->query($access)
+            ->with(['category:id,name,name_en', 'brand:id,name,name_en', 'primaryImage'])
             ->paginate(25);
 
         return view('livewire.catalog.products.index', [

@@ -1,5 +1,7 @@
 <div>
-    <x-page-header :title="__('Stock movements')" :subtitle="__('Complete, read-only history of every stock change.')" />
+    <x-page-header :title="__('Stock movements')" :subtitle="__('Complete, read-only history of every stock change.')">
+        <x-slot:actions><x-export-menu /></x-slot:actions>
+    </x-page-header>
 
     <div class="card">
         <div class="grid gap-3 border-b border-slate-200 p-3 sm:grid-cols-2 lg:grid-cols-5">

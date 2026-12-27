@@ -1,5 +1,7 @@
 <div>
-    <x-page-header :title="__('Warranties & claims')" :subtitle="__('Warranties are created automatically from sales of products with a warranty period.')" />
+    <x-page-header :title="__('Warranties & claims')" :subtitle="__('Warranties are created automatically from sales of products with a warranty period.')">
+        <x-slot:actions><x-export-menu /></x-slot:actions>
+    </x-page-header>
     <div class="mb-4 flex flex-wrap items-center gap-2">
         @foreach (['warranties' => __('Warranties'), 'claims' => __('Claims')] as $k => $label)
             <button wire:click="$set('tab', '{{ $k }}')" @class(['btn-primary btn-sm' => $tab === $k, 'btn-secondary btn-sm' => $tab !== $k])>{{ $label }}</button>

@@ -56,6 +56,16 @@ trait ReportFilters
         return $v && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && strtotime($v) ? $v : null;
     }
 
+    /** Branch + period lines printed under the title of an export. */
+    protected function exportMeta(bool $showFrom = true): array
+    {
+        $branch = $this->branch
+            ? app(BranchAccess::class)->allowedBranches(activeOnly: false)->firstWhere('id', $this->branch)?->displayName()
+            : __('All branches');
+
+        return [$branch, ($showFrom ? $this->fromDate().' → ' : __('As of').' ').$this->toDate()];
+    }
+
     protected function filterData(): array
     {
         return [

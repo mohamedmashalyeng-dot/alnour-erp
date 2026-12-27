@@ -1,6 +1,7 @@
 <div>
     <x-page-header :title="__('Stock transfers')">
         <x-slot:actions>
+            <x-export-menu />
             @can('transfers.create')
                 <a href="{{ route('transfers.create') }}" class="btn-primary"><x-icon name="plus" class="size-4" />{{ __('New transfer') }}</a>
             @endcan

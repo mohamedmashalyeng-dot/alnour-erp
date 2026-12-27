@@ -27,7 +27,10 @@
         <input type="date" wire:model.live="to" class="form-input">
     </div>
     {{ $slot ?? '' }}
-    <button type="button" onclick="window.print()" class="btn-secondary ms-auto"><x-icon name="printer" class="size-4" />{{ __('Print / PDF') }}</button>
+    <div class="ms-auto flex flex-wrap items-center gap-2">
+        @if (method_exists($this, 'export'))<x-export-menu />@endif
+        <button type="button" onclick="window.print()" class="btn-secondary"><x-icon name="printer" class="size-4" />{{ __('Print / PDF') }}</button>
+    </div>
 </div>
 <div class="mb-3 hidden text-sm print:block">
     {{ app(\App\Modules\Core\Services\Settings::class)->get('company_name') }} —

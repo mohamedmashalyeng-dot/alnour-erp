@@ -2,6 +2,7 @@
 
 namespace App\Modules\Optical\Livewire;
 
+use App\Modules\Core\Concerns\ExportsTable;
 use App\Modules\Customers\Models\Customer;
 use App\Modules\Optical\Models\LoyaltyTransaction;
 use App\Modules\Optical\Services\LoyaltyService;
@@ -15,7 +16,7 @@ use Livewire\WithPagination;
 #[Title('Loyalty program')]
 class LoyaltyIndex extends Component
 {
-    use WithPagination;
+    use ExportsTable, WithPagination;
 
     #[Url]
     public string $search = '';
@@ -55,17 +56,39 @@ class LoyaltyIndex extends Component
         $this->dispatch('toast', message: __('Saved successfully.'));
     }
 
-    public function render(LoyaltyService $loyalty)
+    protected function exportPermission(): string
+    {
+        return 'loyalty.view';
+    }
+
+    private function customersQuery()
     {
         $term = trim($this->search);
-        $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $term).'%';
+        $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $term).'%';
+
+        return Customer::where('is_walk_in', false)
+            ->when($term !== '', fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('phone', 'like', $like)->orWhere('code', 'like', $like)))
+            ->orderByDesc('loyalty_points')->orderBy('name');
+    }
+
+    protected function exportSpec(): array
+    {
+        $loyalty = app(LoyaltyService::class);
+
+        return [
+            'title' => 'Loyalty program',
+            'columns' => [['Customer'], ['Phone'], ['Points', 'int']],
+            'rows' => $this->exportRows($this->customersQuery(), fn (Customer $c) => [$c->name, $c->phone, (int) $c->loyalty_points]),
+        ];
+    }
+
+    public function render(LoyaltyService $loyalty)
+    {
         $selected = $this->customer ? Customer::find($this->customer) : null;
 
         return view('livewire.optical.loyalty', [
             'enabled' => $loyalty->enabled(),
-            'customers' => Customer::where('is_walk_in', false)
-                ->when($term !== '', fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('phone', 'like', $like)->orWhere('code', 'like', $like)))
-                ->orderByDesc('loyalty_points')->orderBy('name')->paginate(20),
+            'customers' => $this->customersQuery()->paginate(20),
             'selected' => $selected,
             'tier' => $selected ? $loyalty->tier($selected) : null,
             'ledger' => $selected ? LoyaltyTransaction::with('user:id,name')->where('customer_id', $selected->id)->latest('id')->limit(100)->get() : collect(),

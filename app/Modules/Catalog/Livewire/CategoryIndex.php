@@ -2,6 +2,7 @@
 
 namespace App\Modules\Catalog\Livewire;
 
+use App\Modules\Core\Concerns\ExportsTable;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Core\Services\AuditLogger;
 use Illuminate\Validation\Rule;
@@ -12,6 +13,8 @@ use Livewire\Component;
 #[Title('Categories')]
 class CategoryIndex extends Component
 {
+    use ExportsTable;
+
     public bool $showForm = false;
 
     #[Locked]
@@ -74,6 +77,21 @@ class CategoryIndex extends Component
         $c = Category::findOrFail($id);
         $c->update(['is_active' => ! $c->is_active]);
         $audit->log('category.'.($c->is_active ? 'activated' : 'deactivated'), $c);
+    }
+
+    protected function exportPermission(): string
+    {
+        return 'categories.manage';
+    }
+
+    protected function exportSpec(): array
+    {
+        return [
+            'title' => 'Categories',
+            'columns' => [['Name'], ['Name (English)'], ['Code'], ['Parent'], ['Products', 'int'], ['Status']],
+            'rows' => Category::with('parent')->withCount('products')->orderBy('name')->get()
+                ->map(fn (Category $c) => [$c->name, $c->name_en, $c->code, $c->parent?->displayName(), $c->products_count, $c->is_active ? __('Active') : __('Inactive')])->all(),
+        ];
     }
 
     public function render()

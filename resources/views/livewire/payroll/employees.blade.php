@@ -1,6 +1,7 @@
 <div>
     <x-page-header :title="__('Employees & salaries')" :subtitle="__('Confidential: visible to payroll-authorized users only.')">
         <x-slot:actions>
+            <x-export-menu />
             <a href="{{ route('payroll.index') }}" class="btn-secondary">{{ __('Payroll runs') }}</a>
             @can('payroll.manage')<button wire:click="create" class="btn-primary"><x-icon name="plus" class="size-4" />{{ __('New employee') }}</button>@endcan
         </x-slot:actions>

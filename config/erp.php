@@ -20,6 +20,32 @@ return [
 
     'trusted_proxies' => env('TRUSTED_PROXIES'),
 
+    // Security hardening (see docs/SECURITY-HARDENING.md).
+    'security' => [
+        // Where the bot-defence strike/ban counters live. The file store keeps them out of the database.
+        'cache_store' => env('ERP_SECURITY_CACHE_STORE', env('CACHE_STORE', 'database') === 'array' ? 'array' : 'file'),
+        // Two-factor authentication: users may enable it; with this on, admins MUST (they are sent to the setup page).
+        // Run the scheduler from web traffic (after the response is sent) when the host cron is missing or broken.
+        // Harmless next to a real cron: every task is overlap-protected. Turn it off once the cron entry works.
+        'pseudo_cron' => (bool) env('ERP_PSEUDO_CRON', false),
+        'require_2fa_for_admins' => (bool) env('ERP_REQUIRE_2FA', false),
+        // Secret path segment of the external uptime monitor URL /health/backup/{token}. Empty = endpoint disabled.
+        'health_token' => env('ERP_HEALTH_TOKEN', ''),
+    ],
+
+    // Backups. Off-site copies are ALWAYS encrypted with BACKUP_PASSPHRASE before they leave the server.
+    'backup' => [
+        'keep' => (int) env('BACKUP_KEEP', 30),
+        'passphrase' => env('BACKUP_PASSPHRASE', ''),
+        // Comma-separated: telegram, mail
+        'offsite' => array_values(array_filter(array_map('trim', explode(',', (string) env('BACKUP_OFFSITE', ''))))),
+        'telegram_token' => env('BACKUP_TELEGRAM_TOKEN', ''),
+        'telegram_chat' => env('BACKUP_TELEGRAM_CHAT', ''),
+        'mail_to' => env('BACKUP_MAIL_TO', ''),
+        // A backup older than this many hours turns the health check red.
+        'max_age_hours' => (int) env('BACKUP_MAX_AGE_HOURS', 30),
+    ],
+
     // Spreadsheet imports (Phase 5)
     'imports' => [
         'max_file_kb' => 10240,

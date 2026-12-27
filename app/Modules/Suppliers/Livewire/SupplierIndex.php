@@ -2,6 +2,7 @@
 
 namespace App\Modules\Suppliers\Livewire;
 
+use App\Modules\Core\Concerns\ExportsTable;
 use App\Modules\Core\Services\AuditLogger;
 use App\Modules\Suppliers\Models\Supplier;
 use App\Modules\Suppliers\Services\SupplierLedger;
@@ -15,7 +16,7 @@ use Livewire\WithPagination;
 #[Title('Suppliers')]
 class SupplierIndex extends Component
 {
-    use WithPagination;
+    use ExportsTable, WithPagination;
 
     #[Url]
     public string $search = '';
@@ -95,7 +96,12 @@ class SupplierIndex extends Component
         $this->resetValidation();
     }
 
-    public function render(SupplierLedger $ledger)
+    protected function exportPermission(): string
+    {
+        return 'suppliers.view';
+    }
+
+    private function query(SupplierLedger $ledger)
     {
         $query = Supplier::query()
             ->when($this->search !== '', fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', "%{$this->search}%")
@@ -107,6 +113,28 @@ class SupplierIndex extends Component
             $ledger->onlyWithBalance($query);
         }
 
-        return view('livewire.suppliers.index', ['suppliers' => $query->paginate(25)]);
+        return $query;
+    }
+
+    protected function exportSpec(): array
+    {
+        return [
+            'title' => 'Suppliers',
+            'meta' => array_filter([
+                $this->search !== '' ? __('Search').': '.$this->search : null,
+                $this->withBalance ? __('Outstanding balance only') : null,
+            ]),
+            'columns' => [['Name'], ['Company'], ['Phone'], ['Email'], ['Tax number'], ['Total purchases', 'money'], ['Total payments', 'money'], ['Outstanding balance', 'money'], ['Status']],
+            'rows' => $this->exportRows($this->query(app(SupplierLedger::class)), fn (Supplier $s) => [
+                $s->name, $s->company_name, $s->phone, $s->email, $s->tax_number,
+                (int) $s->total_purchases, (int) $s->total_paid, (int) ($s->total_purchases - $s->total_paid),
+                $s->is_active ? __('Active') : __('Inactive'),
+            ]),
+        ];
+    }
+
+    public function render(SupplierLedger $ledger)
+    {
+        return view('livewire.suppliers.index', ['suppliers' => $this->query($ledger)->paginate(25)]);
     }
 }

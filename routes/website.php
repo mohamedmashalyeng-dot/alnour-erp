@@ -13,8 +13,8 @@ $group = $domain ? Route::domain($domain) : Route::prefix((string) config('erp.w
 
 $group->name('shop.')->group(function () {
     Route::get('/', [StorefrontController::class, 'home'])->name('home');
-    Route::get('/products', [StorefrontController::class, 'products'])->name('products');
-    Route::get('/products/{product}/{slug?}', [StorefrontController::class, 'product'])->whereNumber('product')->name('product');
+    Route::get('/products', [StorefrontController::class, 'products'])->middleware('throttle:storefront')->name('products');
+    Route::get('/products/{product}/{slug?}', [StorefrontController::class, 'product'])->whereNumber('product')->middleware('throttle:storefront')->name('product');
     Route::post('/inquiries', [StorefrontController::class, 'inquiry'])->middleware('throttle:5,1')->name('inquiry');
-    Route::get('/sitemap.xml', [StorefrontController::class, 'sitemap'])->name('sitemap');
+    Route::get('/sitemap.xml', [StorefrontController::class, 'sitemap'])->middleware('throttle:sitemap')->name('sitemap');
 });

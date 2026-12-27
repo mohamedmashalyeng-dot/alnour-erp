@@ -40,7 +40,7 @@ npm install && npm run build
 php artisan serve
 ```
 
-Optional local demo data (never in production): `php artisan db:seed --class=DemoSeeder`. It creates 3 branches, 12 products, and the users `admin@example.test` / `Demo-Admin-2026` and `cashier@example.test` / `Demo-Cashier-2026`.
+Optional local demo data (never in production): `php artisan db:seed --class=DemoSeeder`. It creates 3 branches, 12 products, and the users `admin@example.test` and `cashier@example.test` with random passwords printed once in the console. Never run it on a server that holds real data.
 
 ## Tests
 

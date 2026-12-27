@@ -1,0 +1,13 @@
+import { chromium } from 'playwright';
+const b = await chromium.launch({ args: ['--disable-gpu'] });
+const c = await b.newContext({ viewport: { width: 1280, height: 720 }, locale: 'ar' });
+const p = await c.newPage();
+await p.goto('http://127.0.0.1:8123/dashboard/login');
+await p.fill('input[type=email]', 'admin@example.test');
+await p.fill('input[type=password]', 'Demo-Admin-2026');
+await p.keyboard.press('Enter');
+await p.waitForTimeout(4000);
+console.log(p.url());
+await p.screenshot({ path: 'out/dash.png' });
+await c.storageState({ path: 'out/state.json' });
+await b.close();

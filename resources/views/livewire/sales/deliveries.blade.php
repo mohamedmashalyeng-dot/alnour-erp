@@ -1,6 +1,7 @@
 <div>
     <x-page-header :title="__('Deliveries')" :subtitle="__('Invoices whose glasses have not been handed over yet, and what is left to collect on them.')">
         <x-slot:actions>
+            <x-export-menu />
             @can('sales.create')<a href="{{ route('pos') }}" class="btn-primary"><x-icon name="cart" class="size-4" />{{ __('Point of sale') }}</a>@endcan
         </x-slot:actions>
     </x-page-header>

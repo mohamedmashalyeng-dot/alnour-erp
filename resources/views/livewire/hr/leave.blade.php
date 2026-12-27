@@ -1,6 +1,6 @@
 <div>
     <x-page-header :title="__('Leave requests')" :subtitle="__('Annual leave is checked against the yearly balance; you cannot decide your own request.')">
-        <x-slot:actions><a href="{{ route('hr.employees') }}" class="btn-secondary">{{ __('Employees') }}</a></x-slot:actions>
+        <x-slot:actions><x-export-menu /><a href="{{ route('hr.employees') }}" class="btn-secondary">{{ __('Employees') }}</a></x-slot:actions>
     </x-page-header>
 
     @can('hr.manage')

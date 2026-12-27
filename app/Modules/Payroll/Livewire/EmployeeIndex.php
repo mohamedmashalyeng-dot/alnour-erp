@@ -2,6 +2,7 @@
 
 namespace App\Modules\Payroll\Livewire;
 
+use App\Modules\Core\Concerns\ExportsTable;
 use App\Models\User;
 use App\Modules\Branches\Services\BranchAccess;
 use App\Modules\Core\Support\Money;
@@ -20,6 +21,8 @@ use Livewire\Component;
 #[Title('Employees & salaries')]
 class EmployeeIndex extends Component
 {
+    use ExportsTable;
+
     public bool $showForm = false;
 
     #[Locked]
@@ -114,6 +117,24 @@ class EmployeeIndex extends Component
     public function showHistory(int $id): void
     {
         $this->historyFor = $this->historyFor === $id ? null : $id;
+    }
+
+    protected function exportPermission(): string
+    {
+        return 'payroll.view';
+    }
+
+    protected function exportSpec(): array
+    {
+        $employees = Employee::with(['branch:id,code', 'user:id,name'])->whereIn('branch_id', app(BranchAccess::class)->allowedIds())->orderBy('name')->get();
+
+        return [
+            'title' => 'Employees & salaries',
+            'columns' => [['Name'], ['Job title'], ['Branch'], ['User account'], ['Base salary', 'money'], ['Outstanding advances', 'money'], ['Status']],
+            'rows' => $employees->map(fn (Employee $e) => [
+                $e->name, $e->job_title, $e->branch?->code, $e->user?->name, $e->base_salary, $e->outstandingAdvances(), $e->is_active ? __('Active') : __('Inactive'),
+            ])->all(),
+        ];
     }
 
     public function render(BranchAccess $access)

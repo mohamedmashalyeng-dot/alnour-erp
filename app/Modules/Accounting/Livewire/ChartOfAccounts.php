@@ -2,6 +2,7 @@
 
 namespace App\Modules\Accounting\Livewire;
 
+use App\Modules\Core\Concerns\ExportsTable;
 use App\Modules\Accounting\Enums\AccountType;
 use App\Modules\Accounting\Models\Account;
 use App\Modules\Accounting\Models\AccountMapping;
@@ -19,6 +20,8 @@ use Livewire\Component;
 #[Title('Chart of accounts')]
 class ChartOfAccounts extends Component
 {
+    use ExportsTable;
+
     #[Url]
     public ?int $branch = null;
 
@@ -134,7 +137,13 @@ class ChartOfAccounts extends Component
         $this->resetValidation();
     }
 
-    public function render(FinancialReports $reports, BranchAccess $access)
+    protected function exportPermission(): string
+    {
+        return 'accounting.view';
+    }
+
+    /** @return array{0:\Illuminate\Support\Collection, 1:array<int,int>, 2:\Closure} accounts, rolled-up balances, depth function */
+    private function tree(FinancialReports $reports, BranchAccess $access): array
     {
         if ($this->branch) {
             $access->authorize((int) $this->branch);
@@ -164,6 +173,27 @@ class ChartOfAccounts extends Component
 
             return $d;
         };
+
+        return [$accounts, $totals, $depth];
+    }
+
+    protected function exportSpec(): array
+    {
+        [$accounts, $totals] = $this->tree(app(FinancialReports::class), app(BranchAccess::class));
+
+        return [
+            'title' => 'Chart of accounts',
+            'columns' => [['Code'], ['Account'], ['Type'], ['Balance', 'money'], ['Status']],
+            'rows' => $accounts->map(fn ($a) => [
+                $a->code, $a->displayName(), $a->type->label(),
+                (($totals[$a->id] ?? 0) * ($a->normal_balance === 'debit' ? 1 : -1)) ?: null, $a->is_active ? __('Active') : __('Inactive'),
+            ])->all(),
+        ];
+    }
+
+    public function render(FinancialReports $reports, BranchAccess $access)
+    {
+        [$accounts, $totals, $depth] = $this->tree($reports, $access);
 
         return view('livewire.accounting.accounts', [
             'accounts' => $accounts,

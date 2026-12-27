@@ -1,6 +1,7 @@
 <div>
     <x-page-header :title="$supplier->name" :subtitle="$supplier->company_name">
         <x-slot:actions>
+            <x-export-menu />
             @if ($canFinance)<a href="{{ route('suppliers.statement', $supplier) }}" target="_blank" class="btn-secondary"><x-icon name="printer" class="size-4" />{{ __('Print statement') }}</a>@endif
             @can('purchases.create')<a href="{{ route('purchases.create', ['supplier' => $supplier->id]) }}" class="btn-primary"><x-icon name="plus" class="size-4" />{{ __('New purchase order') }}</a>@endcan
             <a href="{{ route('suppliers.index') }}" class="btn-secondary">{{ __('Back') }}</a>

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Imports\Livewire;
 
+use App\Modules\Core\Concerns\ExportsTable;
 use App\Modules\Branches\Services\BranchAccess;
 use App\Modules\Imports\Models\LegacyRecord;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,7 +17,7 @@ use Livewire\WithPagination;
 #[Title('Archive')]
 class LegacyArchive extends Component
 {
-    use WithPagination;
+    use ExportsTable, WithPagination;
 
     #[Url]
     public string $kind = 'invoice';
@@ -79,6 +80,28 @@ class LegacyArchive extends Component
         }
 
         return $q;
+    }
+
+    protected function exportPermission(): string
+    {
+        return 'archive.view';
+    }
+
+    /** One layout for every archive kind (empty cells where a kind has no such field). Prescription text is left out. */
+    protected function exportSpec(): array
+    {
+        $kinds = ['invoice' => __('Invoices'), 'delivery' => __('Deliveries'), 'expense' => __('Expenses'), 'supplier_withdrawal' => __('Suppliers'), 'lens_order' => __('Lens orders')];
+
+        return [
+            'title' => 'Archive',
+            'meta' => array_filter([$kinds[$this->kind] ?? null]),
+            'columns' => [['Date'], ['Branch'], ['Reference'], ['Customer'], ['Phone'], ['Operation'], ['Frame code'], ['Lenses'], ['Details'], ['Cash box'], ['Quantity', 'num'], ['Amount', 'money'], ['Paid', 'money']],
+            'rows' => $this->exportRows($this->query(app(BranchAccess::class))->with(['branch:id,name,name_en', 'supplier:id,name'])->orderByDesc('occurred_on')->orderByDesc('id'),
+                fn (LegacyRecord $r) => [
+                    $r->occurred_on?->toDateString(), $r->branch?->displayName(), $r->reference, $r->supplier?->name ?? $r->party_name, $r->phone, $r->operation,
+                    $r->frame_code, trim($r->lenses.' '.$r->lens_quality), $r->details, $r->payment_method, $r->quantity, $r->amount, $r->paid,
+                ]),
+        ];
     }
 
     public function render(BranchAccess $access)

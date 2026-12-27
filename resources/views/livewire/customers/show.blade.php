@@ -1,6 +1,7 @@
 <div>
     <x-page-header :title="$customer->name" :subtitle="$customer->phone">
         <x-slot:actions>
+            <x-export-menu />
             @if ($canFinance)<a href="{{ route('customers.statement', $customer) }}" target="_blank" class="btn-secondary"><x-icon name="printer" class="size-4" />{{ __('Print statement') }}</a>@endif
             <a href="{{ route('customers.index') }}" class="btn-secondary">{{ __('Back') }}</a>
         </x-slot:actions>

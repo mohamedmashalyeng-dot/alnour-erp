@@ -7,6 +7,19 @@
             <p class="text-sm text-slate-500">{{ __('Sign in to your account') }}</p>
         </div>
 
+        @if ($challenge)
+        <form wire:submit="verifyCode" class="space-y-4">
+            <p class="text-sm text-slate-600">{{ __('Open your authenticator app and enter the 6-digit code, or one of your recovery codes.') }}</p>
+            <div>
+                <label for="code" class="form-label">{{ __('Verification code') }}</label>
+                <input wire:model="code" id="code" type="text" inputmode="text" autocomplete="one-time-code" required autofocus class="form-input text-center tracking-widest" dir="ltr" maxlength="32">
+                @error('code') <p class="form-error">{{ $message }}</p> @enderror
+                @error('email') <p class="form-error">{{ $message }}</p> @enderror
+            </div>
+            <button type="submit" class="btn-primary w-full" wire:loading.attr="disabled">{{ __('Verify') }}</button>
+            <button type="button" wire:click="cancelChallenge" class="btn-secondary w-full">{{ __('Back') }}</button>
+        </form>
+        @else
         <form wire:submit="login" class="space-y-4">
             <div>
                 <label for="email" class="form-label">{{ __('Email') }}</label>
@@ -27,5 +40,6 @@
                 <span wire:loading wire:target="login">{{ __('Signing in...') }}</span>
             </button>
         </form>
+        @endif
     </div>
 </div>

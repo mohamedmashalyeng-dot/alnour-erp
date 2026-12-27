@@ -1,6 +1,7 @@
 <div>
     <x-page-header :title="__('Customers')">
         <x-slot:actions>
+            <x-export-menu />
             @can('customers.manage')<button wire:click="create" class="btn-primary"><x-icon name="plus" class="size-4" />{{ __('New customer') }}</button>@endcan
         </x-slot:actions>
     </x-page-header>

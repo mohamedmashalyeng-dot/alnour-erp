@@ -1,5 +1,7 @@
 <div>
-    <x-page-header :title="__('Archive')" :subtitle="__('History imported from the old Excel sheets. Read-only: it is not counted in stock or accounts.')" />
+    <x-page-header :title="__('Archive')" :subtitle="__('History imported from the old Excel sheets. Read-only: it is not counted in stock or accounts.')">
+        <x-slot:actions><x-export-menu /></x-slot:actions>
+    </x-page-header>
 
     <div class="mb-4 flex flex-wrap gap-2">
         @foreach (['invoice' => __('Old invoices'), 'delivery' => __('Deliveries'), 'expense' => __('Expenses'), 'supplier_withdrawal' => __('Supplier withdrawals'), 'lens_order' => __('Lens orders')] as $k => $label)

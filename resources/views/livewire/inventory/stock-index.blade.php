@@ -1,6 +1,7 @@
 <div>
     <x-page-header :title="__('Stock levels')" :subtitle="$branch ? $branches->firstWhere('id', $branch)?->displayName() : __('Combined stock across all branches')">
         <x-slot:actions>
+            <x-export-menu />
             @canany(['inventory.opening-stock', 'inventory.receive', 'inventory.adjust'])
                 <a href="{{ route('inventory.operations') }}" class="btn-primary"><x-icon name="plus" class="size-4" />{{ __('Stock operations') }}</a>
             @endcanany
