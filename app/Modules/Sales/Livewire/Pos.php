@@ -23,7 +23,6 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
-use Livewire\Attributes\Session;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -79,14 +78,6 @@ class Pos extends Component
     #[Locked]
     public ?int $lastSaleId = null;
 
-    /** Quick sale: every scan beeps, then asks for the customer and completes the invoice. Remembered per session. */
-    #[Session]
-    public bool $quickSale = false;
-
-    public bool $showQuick = false;
-
-    public array $quick = ['name' => '', 'phone' => '', 'method' => 'cash', 'notes' => ''];
-
     public function mount(BranchAccess $access): void
     {
         $this->authorize('sales.create');
@@ -114,72 +105,10 @@ class Pos extends Component
             ->first();
         if (! $product) {
             $this->addError('scan', __('No product found for :code.', ['code' => $code]));
-            $this->dispatch('pos-beep', ok: false);
 
             return;
         }
         $this->addToCart($product);
-        $this->dispatch('pos-beep', ok: true);
-        if ($this->quickSale) {
-            $this->showQuick = true;
-        }
-    }
-
-    /** Quick sale: find or create the customer from name + phone, take the full amount and complete the invoice. */
-    public function completeQuick(SaleService $sales)
-    {
-        $this->authorize('sales.create');
-        $data = $this->validate([
-            'quick.name' => ['required', 'string', 'max:255'],
-            'quick.phone' => ['required', 'string', 'max:32'],
-            'quick.method' => ['required', 'string'],
-            'quick.notes' => ['nullable', 'string', 'max:1000'],
-        ])['quick'];
-        if (! in_array($data['method'], PaymentMethod::valuesOf(self::methods()), true)) {
-            $this->addError('quick.method', __('Invalid amount.'));
-
-            return null;
-        }
-        if ($this->cart === []) {
-            $this->showQuick = false;
-
-            return null;
-        }
-
-        $customer = Customer::where('phone', trim($data['phone']))->first();
-        if (! $customer) {
-            $this->authorize('customers.manage');
-            $customer = Customer::create(['name' => $data['name'], 'phone' => trim($data['phone']), 'branch_id' => $this->branchId, 'created_by' => auth()->id()]);
-        }
-        $this->customerId = $customer->id;
-        $this->notes = (string) $data['notes'];
-        $total = $this->totals()['total'];
-        $this->payments = [array_filter([
-            'method' => $data['method'],
-            'amount' => Money::toDecimal($total),
-            'reference' => '',
-            'tendered' => $data['method'] === 'cash' ? Money::toDecimal($total) : '',
-            'sale_return_id' => null,
-        ], fn ($v) => $v !== null)];
-
-        try {
-            $this->complete($sales);
-        } catch (ValidationException $e) {
-            $this->payments = [];
-
-            throw $e;
-        }
-        $this->showQuick = false;
-        $this->quick = ['name' => '', 'phone' => '', 'method' => 'cash', 'notes' => ''];
-
-        return null;
-    }
-
-    public function cancelQuick(): void
-    {
-        $this->showQuick = false;
-        $this->resetErrorBag();
-        $this->dispatch('pos-focus-scan');
     }
 
     public function addProduct(int $id): void
@@ -221,7 +150,6 @@ class Pos extends Component
             $this->cart[$key]['qty']--;
             if ($this->cart[$key]['qty'] < 1) {
                 unset($this->cart[$key]);
-                $this->closeQuickIfEmpty();
             }
         }
     }
@@ -238,15 +166,6 @@ class Pos extends Component
     public function remove(string $key): void
     {
         unset($this->cart[$key]);
-        $this->closeQuickIfEmpty();
-    }
-
-    private function closeQuickIfEmpty(): void
-    {
-        if ($this->cart === []) {
-            $this->showQuick = false;
-            $this->dispatch('pos-focus-scan');
-        }
     }
 
     public function clear(): void

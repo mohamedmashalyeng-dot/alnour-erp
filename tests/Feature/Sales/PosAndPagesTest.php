@@ -9,6 +9,7 @@ use App\Modules\Payments\Enums\PaymentMethod;
 use App\Modules\Payments\Services\PaymentService;
 use App\Modules\Purchasing\Services\PurchaseService;
 use App\Modules\Sales\Livewire\Pos;
+use App\Modules\Sales\Livewire\QuickSale;
 use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Services\ReturnService;
 use App\Modules\Sales\Services\SaleService;
@@ -46,31 +47,28 @@ class PosAndPagesTest extends TestCase
         $this->assertSame(1, $this->qty($branch, $product));
     }
 
-    public function test_quick_sale_beeps_asks_for_the_customer_and_completes_the_invoice(): void
+    public function test_quick_sale_page_scans_several_items_and_completes_one_invoice(): void
     {
         $branch = Branch::factory()->create();
         $product = Product::factory()->create(['selling_price' => 25000, 'barcode' => '2900000000017']);
         $this->stock($branch, $product, 3);
         $this->actingAsRole('cashier', [$branch]);
 
-        Livewire::test(Pos::class)
-            ->set('quickSale', true)
+        $this->get(route('pos.quick'))->assertOk();
+
+        Livewire::test(QuickSale::class)
             ->set('scan', 'unknown-code')->call('scanCode')
-            ->assertDispatched('pos-beep', ok: false)
-            ->assertSet('showQuick', false)
+            ->assertDispatched('pos-beep', ok: false)->assertHasErrors('scan')
             ->set('scan', '2900000000017')->call('scanCode')
             ->assertDispatched('pos-beep', ok: true)
-            ->assertSet('showQuick', true)
             ->set('scan', '2900000000017')->call('scanCode')
             ->assertSet('cart.'.$product->id.'.qty', 2)
-            ->assertSet('showQuick', true)
-            ->call('completeQuick')
-            ->assertHasErrors(['quick.name', 'quick.phone'])
-            ->set('quick.name', 'Ahmed Ali')->set('quick.phone', '01012345678')->set('quick.method', 'cash')
-            ->call('completeQuick')
+            ->call('complete')
+            ->assertHasErrors(['name', 'phone'])
+            ->set('name', 'Ahmed Ali')->set('phone', '01012345678')->set('method', 'cash')
+            ->call('complete')
             ->assertHasNoErrors()
-            ->assertSet('cart', [])
-            ->assertSet('showQuick', false);
+            ->assertSet('cart', []);
 
         $sale = Sale::sole();
         $this->assertSame(50000, $sale->total);

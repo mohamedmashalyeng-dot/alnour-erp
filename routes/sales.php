@@ -18,6 +18,7 @@ use App\Modules\Sales\Http\SaleDocumentController;
 use App\Modules\Sales\Http\StatementController;
 use App\Modules\Sales\Livewire\DeliveryIndex;
 use App\Modules\Sales\Livewire\Pos;
+use App\Modules\Sales\Livewire\QuickSale;
 use App\Modules\Sales\Livewire\ReturnCreate;
 use App\Modules\Sales\Livewire\ReturnIndex;
 use App\Modules\Sales\Livewire\ReturnShow;
@@ -28,6 +29,7 @@ use App\Modules\Suppliers\Livewire\SupplierShow;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/pos', Pos::class)->name('pos');
+Route::get('/quick-sale', QuickSale::class)->name('pos.quick');
 Route::get('/sales/dashboard', SalesDashboard::class)->name('sales.dashboard');
 Route::get('/sales', SaleIndex::class)->name('sales.index');
 Route::get('/deliveries', DeliveryIndex::class)->name('deliveries.index');

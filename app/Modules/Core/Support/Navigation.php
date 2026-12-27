@@ -21,6 +21,7 @@ class Navigation
                 ['route' => 'dashboard', 'icon' => 'home', 'label' => 'Dashboard', 'can' => 'dashboard.view'],
             ]],
             ['section' => 'Sales', 'key' => 'sales', 'items' => [
+                ['route' => 'pos.quick', 'icon' => 'cart', 'label' => 'Quick sale', 'can' => 'sales.create'],
                 ['route' => 'pos', 'icon' => 'cart', 'label' => 'Point of sale', 'can' => 'sales.create'],
                 ['route' => 'pos.offline', 'icon' => 'cart', 'label' => 'Offline POS', 'can' => 'sales.create'],
                 ['route' => 'offline.review', 'icon' => 'alert', 'label' => 'Offline sync review', 'can' => 'sync.review'],
