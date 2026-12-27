@@ -1841,5 +1841,9 @@
     "Scan with camera": "مسح بالكاميرا",
     "Stop camera": "إيقاف الكاميرا",
     "This browser cannot scan with the camera. Use the barcode scanner or type the number.": "هذا المتصفح لا يدعم المسح بالكاميرا. استخدم قارئ الباركود أو اكتب الرقم.",
-    "Could not open the camera.": "تعذّر فتح الكاميرا."
+    "Could not open the camera.": "تعذّر فتح الكاميرا.",
+    "All invoices": "كل الفواتير",
+    "Settled": "المسددة",
+    "With balance due": "المتبقي عليها",
+    "No invoices found.": "لا توجد فواتير."
 }

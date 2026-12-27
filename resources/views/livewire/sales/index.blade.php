@@ -1,9 +1,18 @@
 <div>
-    <x-page-header :title="__('Sales history')">
+    <x-page-header :title="__('Invoices')">
         <x-slot:actions>
             @can('sales.create')<a href="{{ route('pos') }}" class="btn-primary"><x-icon name="cart" class="size-4" />{{ __('Point of sale') }}</a>@endcan
         </x-slot:actions>
     </x-page-header>
+
+    <div class="mb-4 flex flex-wrap gap-2" role="tablist">
+        @foreach (['all' => __('All invoices'), 'paid' => __('Settled'), 'remaining' => __('With balance due'), 'cancelled' => __('Cancelled')] as $key => $label)
+            <button type="button" role="tab" wire:click="$set('tab', '{{ $key }}')" aria-selected="{{ $tab === $key ? 'true' : 'false' }}"
+                class="rounded-full border px-4 py-1.5 text-sm font-medium transition {{ $tab === $key ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50' }}">
+                {{ $label }} <span class="ms-1 rounded-full px-1.5 text-xs {{ $tab === $key ? 'bg-white/20' : 'bg-slate-100 text-slate-600' }}">{{ number_format($counts[$key]) }}</span>
+            </button>
+        @endforeach
+    </div>
 
     <div class="card">
         <div class="grid gap-3 border-b border-slate-200 p-3 sm:grid-cols-3 lg:grid-cols-8">
@@ -47,7 +56,7 @@
                         <td class="text-end"><a href="{{ route('sales.show', $s) }}" class="btn-secondary btn-sm">{{ __('View') }}</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="11" class="py-10 text-center text-slate-500">{{ __('No sales found.') }}</td></tr>
+                    <tr><td colspan="11" class="py-10 text-center text-slate-500">{{ __('No invoices found.') }}</td></tr>
                 @endforelse
                 </tbody>
             </table>

@@ -26,7 +26,7 @@ class Navigation
                 ['route' => 'pos.offline', 'icon' => 'cart', 'label' => 'Offline POS', 'can' => 'sales.create'],
                 ['route' => 'offline.review', 'icon' => 'alert', 'label' => 'Offline sync review', 'can' => 'sync.review'],
                 ['route' => 'sales.dashboard', 'icon' => 'chart', 'label' => 'Sales dashboard', 'can' => 'reports.financial'],
-                ['route' => 'sales.index', 'icon' => 'receipt', 'label' => 'Sales history', 'can' => 'sales.view', 'active' => 'sales.index|sales.show'],
+                ['route' => 'sales.index', 'icon' => 'receipt', 'label' => 'Invoices', 'can' => 'sales.view', 'active' => 'sales.index|sales.show'],
                 ['route' => 'deliveries.index', 'icon' => 'truck', 'label' => 'Deliveries', 'can' => 'sales.view'],
                 ['route' => 'returns.index', 'icon' => 'return', 'label' => 'Returns & exchanges', 'can' => 'returns.create', 'active' => 'returns.*'],
                 ['route' => 'customers.index', 'icon' => 'user', 'label' => 'Customers', 'can' => 'customers.view', 'active' => 'customers.*'],
