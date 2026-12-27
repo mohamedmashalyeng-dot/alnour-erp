@@ -86,7 +86,7 @@ class SiteInfo
     public function branches(): Collection
     {
         return $this->branches ??= Branch::where('is_active', true)->orderBy('id')
-            ->get(['id', 'code', 'name', 'name_en', 'phone', 'address', 'city']);
+            ->get(['id', 'code', 'name', 'name_en', 'phone', 'address', 'city', 'map_url']);
     }
 
     public static function mapUrl(Branch $branch): ?string

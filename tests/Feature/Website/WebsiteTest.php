@@ -130,6 +130,36 @@ class WebsiteTest extends TestCase
         $this->assertSame(1, WebsiteInquiry::count());
     }
 
+    public function test_staff_can_mark_sent_delete_and_clear_spam_requests(): void
+    {
+        $mine = Branch::factory()->create();
+        $other = Branch::factory()->create();
+        foreach ([[$mine, 'عميل أول'], [$mine, 'عميل ثاني'], [$mine, 'مزعج'], [$other, 'فرع آخر']] as [$b, $name]) {
+            $this->post(route('shop.inquiry'), ['type' => 'contact', 'name' => $name, 'phone' => '01012345678', 'branch_id' => $b->id]);
+        }
+        $first = WebsiteInquiry::where('name', 'عميل أول')->sole();
+        $second = WebsiteInquiry::where('name', 'عميل ثاني')->sole();
+        $spam = WebsiteInquiry::where('name', 'مزعج')->sole();
+        $foreign = WebsiteInquiry::where('name', 'فرع آخر')->sole();
+
+        $this->actingAsRole('cashier', [$mine]);
+        Livewire::test(InquiryIndex::class)->call('move', $first->id, 'sent');
+        $this->assertSame(InquiryStatus::Sent, $first->fresh()->status);
+
+        Livewire::test(InquiryIndex::class)
+            ->set('selected', [(string) $second->id, (string) $spam->id])->call('applyToSelected', 'spam')
+            ->call('deleteSpam');
+        $this->assertNull(WebsiteInquiry::find($second->id));
+        $this->assertNull(WebsiteInquiry::find($spam->id));
+        $this->assertNotNull(WebsiteInquiry::find($first->id));
+
+        Livewire::test(InquiryIndex::class)->call('delete', $foreign->id)->assertNotFound();
+        Livewire::test(InquiryIndex::class)->set('selected', [$first->id])->call('applyToSelected', 'delete');
+        $this->assertNull(WebsiteInquiry::find($first->id));
+        $this->assertNotNull(WebsiteInquiry::find($foreign->id));
+        $this->assertDatabaseHas('audit_logs', ['event' => 'website.inquiry_deleted']);
+    }
+
     public function test_branch_map_link_is_saved_only_for_google_maps_and_used_for_directions(): void
     {
         $branch = Branch::factory()->create(['address' => 'شارع الاستاد', 'city' => 'طنطا']);
@@ -142,6 +172,8 @@ class WebsiteTest extends TestCase
 
         Livewire::test(BranchIndex::class)->call('edit', $branch->id)->set('form.map_url', 'https://maps.app.goo.gl/T6pYXPi4dyYVEDgXA')->call('save')->assertHasNoErrors();
         $this->assertSame('https://maps.app.goo.gl/T6pYXPi4dyYVEDgXA', SiteInfo::mapUrl($branch->fresh()));
+
+        $this->get(route('shop.home'))->assertOk()->assertSee('https://maps.app.goo.gl/T6pYXPi4dyYVEDgXA', false);
 
         Livewire::test(BranchIndex::class)->call('edit', $branch->id)->set('form.map_url', '')->call('save')->assertHasNoErrors();
         $this->assertStringContainsString('google.com/maps/search', SiteInfo::mapUrl($branch->fresh()));
