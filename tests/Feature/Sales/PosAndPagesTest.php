@@ -77,6 +77,38 @@ class PosAndPagesTest extends TestCase
         $this->assertSame(1, $this->qty($branch, $product));
     }
 
+    public function test_quick_sale_links_a_prescription_and_delivers_later(): void
+    {
+        $branch = Branch::factory()->create();
+        $product = Product::factory()->create(['selling_price' => 25000, 'barcode' => '2900000000017']);
+        $this->stock($branch, $product, 3);
+        $customer = Customer::factory()->create(['name' => 'Mona', 'phone' => '01099999999']);
+        $this->actingAsRole('super-admin', [$branch]);
+        $rx = app(\App\Modules\Optical\Services\PrescriptionService::class)->create($customer, [
+            'branch_id' => $branch->id, 'type' => 'spectacles', 'examined_on' => today()->toDateString(), 'expires_on' => today()->addYear()->toDateString(),
+            'od_sph' => '-2.25', 'od_cyl' => '-0.75', 'od_axis' => '180', 'od_add' => '', 'os_sph' => '-2.00', 'os_cyl' => '', 'os_axis' => '', 'os_add' => '',
+            'pd' => '63.5', 'medical_notes' => '',
+        ]);
+        $due = today()->addDays(5)->toDateString();
+
+        Livewire::test(QuickSale::class)
+            ->set('scan', '2900000000017')->call('scanCode')
+            ->set('phone', '01099999999')
+            ->assertSet('name', 'Mona')
+            ->assertSee($rx->number)
+            ->set('prescriptionId', $rx->id)
+            ->assertSet('deliverLater', true)
+            ->set('deliveryDueOn', $due)
+            ->call('complete')
+            ->assertHasNoErrors()
+            ->assertSet('cart', []);
+
+        $sale = Sale::sole();
+        $this->assertSame($rx->id, $sale->prescription_id);
+        $this->assertSame(\App\Modules\Sales\Enums\DeliveryStatus::Pending, $sale->delivery_status);
+        $this->assertSame($due, $sale->delivery_due_on->toDateString());
+    }
+
     public function test_pos_search_lists_products_never_stocked_in_the_branch(): void
     {
         $branch = Branch::factory()->create();

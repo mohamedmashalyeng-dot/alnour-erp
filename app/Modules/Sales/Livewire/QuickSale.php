@@ -8,6 +8,7 @@ use App\Modules\Catalog\Models\Product;
 use App\Modules\Core\Services\TaxCalculator;
 use App\Modules\Customers\Models\Customer;
 use App\Modules\Inventory\Models\Inventory;
+use App\Modules\Optical\Models\Prescription;
 use App\Modules\Payments\Enums\PaymentMethod;
 use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Services\SaleService;
@@ -45,6 +46,14 @@ class QuickSale extends Component
     public string $method = 'cash';
 
     public string $notes = '';
+
+    /** Active prescription of the (existing) customer this invoice is made for. */
+    public ?int $prescriptionId = null;
+
+    /** The glasses are made in the lab and handed over later (they then appear on the Deliveries page). */
+    public bool $deliverLater = false;
+
+    public string $deliveryDueOn = '';
 
     #[Locked]
     public ?int $lastSaleId = null;
@@ -116,6 +125,16 @@ class QuickSale extends Component
         if ($customer && trim($this->name) === '') {
             $this->name = $customer->name;
         }
+        // A prescription belongs to one customer: forget the choice when the phone changes.
+        $this->prescriptionId = null;
+    }
+
+    /** Prescription glasses are made in the lab: linking a prescription suggests a later delivery. */
+    public function updatedPrescriptionId($value): void
+    {
+        if ($value) {
+            $this->deliverLater = true;
+        }
     }
 
     public function newSale(): void
@@ -123,6 +142,9 @@ class QuickSale extends Component
         $this->cart = [];
         $this->name = $this->phone = $this->notes = '';
         $this->method = 'cash';
+        $this->prescriptionId = null;
+        $this->deliverLater = false;
+        $this->deliveryDueOn = '';
         $this->lastSaleId = null;
         $this->scan = '';
         $this->resetErrorBag();
@@ -142,9 +164,11 @@ class QuickSale extends Component
             'phone' => ['required', 'string', 'max:32'],
             'method' => ['required', 'in:'.implode(',', PaymentMethod::valuesOf(self::methods()))],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'deliveryDueOn' => ['nullable', 'date', 'after_or_equal:today'],
         ]);
 
         $customer = $this->customerByPhone();
+        $existing = (bool) $customer;
         if (! $customer) {
             $this->authorize('customers.manage');
             $customer = Customer::create(['name' => trim($this->name), 'phone' => trim($this->phone), 'branch_id' => $this->branchId, 'created_by' => auth()->id()]);
@@ -157,9 +181,9 @@ class QuickSale extends Component
             'customer_id' => $customer->id,
             'discount' => 0,
             'redeem_points' => null,
-            'prescription_id' => null,
-            'deliver_later' => false,
-            'delivery_due_on' => null,
+            'prescription_id' => $this->prescriptionId && $existing ? $this->prescriptionId : null,
+            'deliver_later' => $this->deliverLater,
+            'delivery_due_on' => $this->deliverLater && $this->deliveryDueOn !== '' ? $this->deliveryDueOn : null,
             'notes' => trim($this->notes) !== '' ? trim($this->notes) : null,
             'items' => array_map(fn ($l) => ['product_id' => (int) $l['product_id'], 'quantity' => (int) $l['qty'], 'discount' => 0], array_values($this->cart)),
             'payments' => $total > 0 ? [array_filter([
@@ -220,6 +244,10 @@ class QuickSale extends Component
             'totals' => $this->totals(),
             'stock' => $ids ? Inventory::where('branch_id', $this->branchId)->whereIn('product_id', $ids)->get()->keyBy('product_id') : collect(),
             'existingCustomer' => $existing && auth()->user()->can('customers.view') ? $existing : null,
+            'prescriptions' => $existing && auth()->user()->can('prescriptions.view')
+                ? Prescription::where('customer_id', $existing->id)->where('status', 'active')
+                    ->where('expires_on', '>=', today()->toDateString())->latest('examined_on')->get(['id', 'number', 'examined_on', 'type'])
+                : collect(),
             'lastSale' => $this->lastSaleId ? Sale::find($this->lastSaleId) : null,
         ]);
     }

@@ -113,6 +113,32 @@
                 @error('method') <p class="form-error">{{ $message }}</p> @enderror
             </div>
 
+            @if ($prescriptions->isNotEmpty())
+                <div>
+                    <label class="form-label">{{ __('Link a prescription (optional)') }}</label>
+                    <select wire:model.live="prescriptionId" class="form-input">
+                        <option value="">—</option>
+                        @foreach ($prescriptions as $rx)<option value="{{ $rx->id }}">{{ $rx->number }} — {{ $rx->examined_on->toDateString() }} — {{ __('rx.'.$rx->type) }}</option>@endforeach
+                    </select>
+                    @error('prescription_id') <p class="form-error">{{ $message }}</p> @enderror
+                </div>
+            @endif
+
+            <div class="rounded-lg border border-slate-200 p-3">
+                <label class="flex items-center gap-2">
+                    <input type="checkbox" wire:model.live="deliverLater" class="rounded border-slate-300">
+                    {{ __('Deliver later (glasses being made)') }}
+                </label>
+                @if ($deliverLater)
+                    <div class="mt-2 flex items-center gap-2">
+                        <span class="text-sm text-slate-600">{{ __('Delivery date') }}</span>
+                        <input type="date" wire:model="deliveryDueOn" class="form-input w-auto py-1" min="{{ today()->toDateString() }}">
+                    </div>
+                @endif
+                @error('deliveryDueOn') <p class="form-error">{{ $message }}</p> @enderror
+                @error('delivery_due_on') <p class="form-error">{{ $message }}</p> @enderror
+            </div>
+
             <textarea wire:model="notes" rows="1" class="form-input" placeholder="{{ __('Notes') }}"></textarea>
 
             @foreach ($errors->getMessages() as $field => $messages)
