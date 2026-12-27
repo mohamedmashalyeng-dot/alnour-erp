@@ -33,6 +33,8 @@
                 <thead><tr>
                     <th>{{ __('Product') }}</th><th>{{ __('SKU') }}</th><th>{{ __('Barcode') }}</th><th>{{ __('Category') }}</th>
                     <th>{{ __('On hand') }}</th><th>{{ __('Reserved') }}</th><th>{{ __('Available') }}</th><th>{{ __('Minimum') }}</th>
+                    @can('products.view-cost')<th>{{ __('Purchase price') }}</th>@endcan
+                    <th>{{ __('Selling price') }}</th>
                 </tr></thead>
                 <tbody class="divide-y divide-slate-100">
                 @forelse ($rows as $r)
@@ -57,9 +59,11 @@
                                 {{ $r->min_level }}
                             @endif
                         </td>
+                        @can('products.view-cost')<td>{{ money($r->purchase_price) }}</td>@endcan
+                        <td>{{ money($r->selling_price) }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="py-10 text-center text-slate-500">{{ __('No stock found.') }}</td></tr>
+                    <tr><td colspan="10" class="py-10 text-center text-slate-500">{{ __('No stock found.') }}</td></tr>
                 @endforelse
                 </tbody>
             </table>

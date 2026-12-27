@@ -30,6 +30,10 @@
         @if ($sale->customer)<tr><td>{{ __('Customer') }}</td><td class="end">{{ $sale->customer->name }}</td></tr>@endif
         @if ($sale->awaitingDelivery() && $sale->delivery_due_on)<tr class="b"><td>{{ __('Delivery date') }}</td><td class="end mono">{{ $sale->delivery_due_on->toDateString() }}</td></tr>@endif
     </table>
+    @if ($rx)
+        <hr>
+        @include('documents._measurements', ['rx' => $rx, 'sale' => $sale, 'small' => true])
+    @endif
     <hr>
     <table>
         @foreach ($sale->items as $item)
@@ -50,7 +54,8 @@
             <tr><td>{{ $p->direction === 'in' ? $p->method->label() : __('Refund').' '.$p->method->label() }}</td><td class="end mono">{{ money($p->applied, false) }}</td></tr>
             @if ($p->change_amount)<tr><td>{{ __('Change') }}</td><td class="end mono">{{ money($p->change_amount, false) }}</td></tr>@endif
         @endforeach
-        @if ($sale->balanceDue() > 0 && $sale->status->value !== 'cancelled')<tr class="b"><td>{{ __('Balance due') }}</td><td class="end mono">{{ money($sale->balanceDue(), false) }}</td></tr>@endif
+        <tr class="b"><td>{{ __('Paid') }}</td><td class="end mono">{{ money($sale->paid_amount - $sale->refunded_amount, false) }}</td></tr>
+        @if ($sale->status->value !== 'cancelled')<tr class="b big"><td>{{ __('Balance due') }}</td><td class="end mono">{{ money(max(0, $sale->balanceDue()), false) }}</td></tr>@endif
     </table>
     @if ($sale->status->value === 'cancelled')<div class="c b">*** {{ __('Cancelled') }} ***</div>@endif
     <hr>

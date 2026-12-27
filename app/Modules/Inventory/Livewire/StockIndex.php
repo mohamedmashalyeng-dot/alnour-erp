@@ -121,6 +121,10 @@ class StockIndex extends Component
         $cost = auth()->user()->can('products.view-cost');
         $columns = [['Product'], ['SKU'], ['Barcode'], ['Category'], ['On hand', 'int'], ['Reserved', 'int'], ['Available', 'int'], ['Minimum', 'int']];
         if ($cost) {
+            array_push($columns, ['Purchase price', 'money']);
+        }
+        $columns[] = ['Selling price', 'money'];
+        if ($cost) {
             array_push($columns, ['Cost price', 'money'], ['Stock value', 'money']);
         }
         $branchName = $this->branch ? $access->allowedBranches(activeOnly: false)->firstWhere('id', $this->branch)?->displayName() : __('Combined stock across all branches');
@@ -132,6 +136,8 @@ class StockIndex extends Component
             'rows' => $this->exportRows($this->rowsQuery($branchIds)->with(['category:id,name,name_en']), fn (Product $r) => [
                 $r->displayName(), $r->sku, $r->barcode, $r->category?->displayName(),
                 (int) $r->qty, (int) $r->reserved, (int) $r->qty - (int) $r->reserved, (int) $r->min_level,
+                ...($cost ? [(int) $r->purchase_price] : []),
+                (int) $r->selling_price,
                 ...($cost ? [(int) $r->cost_price, max(0, (int) $r->qty) * (int) $r->cost_price] : []),
             ]),
         ];

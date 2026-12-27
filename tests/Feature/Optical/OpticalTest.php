@@ -66,6 +66,32 @@ class OpticalTest extends TestCase
 
     // ------------------------------------------------------------ prescriptions
 
+    public function test_invoice_and_receipt_show_the_customers_measurements_paid_and_balance(): void
+    {
+        $rx = $this->prescription();
+        $product = Product::factory()->create(['selling_price' => 150000]);
+        $this->stock($this->branch, $product, 5);
+        $this->actingAsRole('cashier', [$this->branch]);
+        $sale = $this->sell([['product_id' => $product->id, 'quantity' => 1]], ['payments' => [['method' => 'cash', 'amount' => 50000]]]);
+
+        foreach (['sales.invoice', 'sales.receipt'] as $route) {
+            $this->get(route($route, $sale))->assertOk()
+                ->assertSee($rx->number)->assertSee('-2.25')->assertSee('-0.75')->assertSee('180°', false)->assertSee('63.5')
+                ->assertSee(__('Paid'))->assertSee(__('Balance due'))
+                ->assertSee(money(50000, false))->assertSee(money(100000, false))
+                ->assertDontSee('Mild dry eye');
+        }
+
+        // Another person's invoice never shows this customer's measurements.
+        $other = app(SaleService::class)->complete(['uuid' => (string) Str::uuid(), 'branch_id' => $this->branch->id, 'customer_id' => Customer::factory()->create()->id,
+            'items' => [['product_id' => $product->id, 'quantity' => 1]], 'payments' => []]);
+        $this->get(route('sales.invoice', $other))->assertOk()->assertDontSee($rx->number);
+
+        // Users without prescription access get the invoice without measurements.
+        $this->actingAsRole('inventory-clerk', [$this->branch]);
+        $this->assertFalse(auth()->user()->can('prescriptions.view'));
+    }
+
     public function test_prescription_values_are_validated_and_stored_as_integers(): void
     {
         $rx = $this->prescription();

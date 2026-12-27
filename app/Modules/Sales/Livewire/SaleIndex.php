@@ -124,7 +124,7 @@ class SaleIndex extends Component
                 $this->from !== '' || $this->to !== '' ? __('Period').': '.($this->from ?: '…').' → '.($this->to ?: '…') : null,
                 $this->search !== '' ? __('Search').': '.$this->search : null,
             ]),
-            'columns' => [['Invoice'], ['Date'], ['Branch'], ['Customer'], ['Phone'], ['Cashier'], ['Status'],
+            'columns' => [['Invoice'], ['Date'], ['Branch'], ['Customer'], ['Phone'], ['Cashier'], ['Status'], ['Payment status'],
                 ['Total', 'money'], ['Paid', 'money'], ['Balance', 'money'], ['Payment method']],
             'rows' => $this->exportRows($query, fn (Sale $s) => [
                 $s->invoice_number,
@@ -134,6 +134,7 @@ class SaleIndex extends Component
                 $s->customer?->phone,
                 $s->cashier?->name,
                 $s->status->label(),
+                $s->status->value === 'cancelled' ? '—' : ($s->payment_status->value === 'paid' ? __('Paid in full') : $s->payment_status->label()),
                 $s->total,
                 $s->paid_amount - $s->refunded_amount,
                 $s->status->value === 'cancelled' ? 0 : $s->balanceDue(),

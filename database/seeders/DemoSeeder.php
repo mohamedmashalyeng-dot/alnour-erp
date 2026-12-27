@@ -10,6 +10,7 @@ use App\Modules\Catalog\Models\Product;
 use App\Modules\Core\Permissions;
 use App\Modules\Inventory\Services\InventoryService;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 
 /**
  * LOCAL DEMO DATA ONLY. Refuses to run in production.
@@ -32,8 +33,8 @@ class DemoSeeder extends Seeder
         ])->map(fn ($b) => Branch::firstOrCreate(['code' => $b['code']], $b));
 
         // Never a fixed password: this repository may be public, and a published demo password is a skeleton key.
-        $adminPassword = IlluminateSupportStr::password(20, symbols: false);
-        $cashierPassword = IlluminateSupportStr::password(20, symbols: false);
+        $adminPassword = Str::password(20, symbols: false);
+        $cashierPassword = Str::password(20, symbols: false);
         $admin = User::firstOrCreate(['email' => 'admin@example.test'], ['name' => 'Demo Admin', 'password' => $adminPassword, 'locale' => 'ar']);
         if ($admin->wasRecentlyCreated) {
             $this->command?->warn('Demo admin created: admin@example.test / '.$adminPassword.'  (shown once)');

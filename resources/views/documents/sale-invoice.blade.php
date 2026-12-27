@@ -71,6 +71,10 @@
     @endforeach
     </tbody>
 </table>
+@if ($rx)
+    <br>
+    <div class="box">@include('documents._measurements', ['rx' => $rx, 'sale' => $sale])</div>
+@endif
 <br>
 <table>
     <tr>
@@ -90,8 +94,8 @@
                 @if ($sale->tax_total)<tr><td>{{ $sale->prices_include_tax ? __('Tax (included)') : __('Tax') }}</td><td class="num">{{ money($sale->tax_total) }}</td></tr>@endif
                 <tr class="grand"><td>{{ __('Total') }}</td><td class="num">{{ money($sale->total) }}</td></tr>
                 @if ($sale->returned_amount)<tr><td>{{ __('Returned') }}</td><td class="num">-{{ money($sale->returned_amount) }}</td></tr>@endif
-                <tr><td>{{ __('Paid') }}</td><td class="num">{{ money($sale->paid_amount - $sale->refunded_amount) }}</td></tr>
-                @if ($sale->status->value !== 'cancelled')<tr><td><b>{{ __('Balance due') }}</b></td><td class="num"><b>{{ money(max(0, $sale->balanceDue())) }}</b></td></tr>@endif
+                <tr><td><b>{{ __('Paid') }}</b></td><td class="num"><b>{{ money($sale->paid_amount - $sale->refunded_amount) }}</b></td></tr>
+                @if ($sale->status->value !== 'cancelled')<tr style="border-top:1px solid #e2e8f0"><td><b>{{ __('Balance due') }}</b></td><td class="num"><b>{{ money(max(0, $sale->balanceDue())) }}</b></td></tr>@endif
             </table>
         </td>
     </tr>

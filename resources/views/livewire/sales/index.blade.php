@@ -16,7 +16,7 @@
     </div>
 
     <div class="card">
-        <div class="grid gap-3 border-b border-slate-200 p-3 sm:grid-cols-3 lg:grid-cols-8">
+        <div class="grid gap-3 border-b border-slate-200 p-3 sm:grid-cols-3 lg:grid-cols-9">
             <input wire:model.live.debounce.300ms="search" type="search" class="form-input lg:col-span-2" placeholder="{{ __('Invoice number, customer name or phone') }}">
             <select wire:model.live="cashier" class="form-input" aria-label="{{ __('Cashier') }}">
                 <option value="">{{ __('All cashiers') }}</option>
@@ -29,6 +29,10 @@
             <select wire:model.live="status" class="form-input">
                 <option value="">{{ __('All statuses') }}</option>
                 @foreach ($statuses as $v => $l)<option value="{{ $v }}">{{ $l }}</option>@endforeach
+            </select>
+            <select wire:model.live="payment" class="form-input" aria-label="{{ __('Payment status') }}">
+                <option value="">{{ __('All payment statuses') }}</option>
+                @foreach ($paymentStatuses as $v => $l)<option value="{{ $v }}">{{ $v === 'paid' ? __('Paid in full') : $l }}</option>@endforeach
             </select>
             <select wire:model.live="method" class="form-input" aria-label="{{ __('Payment method') }}">
                 <option value="">{{ __('All methods') }}</option>
@@ -52,7 +56,11 @@
                         <td>{{ money($s->paid_amount - $s->refunded_amount) }}</td>
                         <td class="{{ $s->balanceDue() > 0 ? 'font-semibold text-rose-700' : '' }}">{{ money($s->status->value === 'cancelled' ? 0 : $s->balanceDue()) }}</td>
                         <td class="text-xs">{{ $s->allocations->pluck('payment')->filter(fn ($p) => $p && $p->direction === 'in')->map(fn ($p) => $p->method->label())->unique()->implode('، ') ?: '—' }}</td>
-                        <td><x-status-badge :color="$s->status->color()">{{ $s->status->label() }}</x-status-badge>
+                        <td>@if (in_array($s->status->value, ['completed', 'partially_paid'], true))
+                                <x-status-badge :color="$s->payment_status->color()">{{ $s->payment_status->value === 'paid' ? __('Paid in full') : $s->payment_status->label() }}</x-status-badge>
+                            @else
+                                <x-status-badge :color="$s->status->color()">{{ $s->status->label() }}</x-status-badge>
+                            @endif
                             @if ($s->awaitingDelivery() && $s->status->value !== 'cancelled')<x-status-badge :color="$s->delivery_status->color()" class="mt-1">{{ $s->delivery_status->label() }}</x-status-badge>@endif</td>
                         <td class="text-end"><a href="{{ route('sales.show', $s) }}" class="btn-secondary btn-sm">{{ __('View') }}</a></td>
                     </tr>
