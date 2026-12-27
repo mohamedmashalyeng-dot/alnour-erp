@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Website;
 
+use App\Modules\Branches\Livewire\BranchIndex;
 use App\Modules\Branches\Models\Branch;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Core\Services\Settings;
@@ -127,6 +128,23 @@ class WebsiteTest extends TestCase
 
         $this->post(route('shop.inquiry'), ['type' => 'contact', 'name' => 'Sara', 'phone' => '01012345678', 'message' => 'هل عندكم نظارة شمس للأطفال؟']);
         $this->assertSame(1, WebsiteInquiry::count());
+    }
+
+    public function test_branch_map_link_is_saved_only_for_google_maps_and_used_for_directions(): void
+    {
+        $branch = Branch::factory()->create(['address' => 'شارع الاستاد', 'city' => 'طنطا']);
+        $this->actingAsRole('super-admin', [$branch]);
+
+        foreach (['javascript:alert(1)', 'https://evil.example/maps', 'http://maps.app.goo.gl/abc'] as $bad) {
+            Livewire::test(BranchIndex::class)->call('edit', $branch->id)->set('form.map_url', $bad)->call('save')->assertHasErrors('form.map_url');
+        }
+        $this->assertNull($branch->fresh()->map_url);
+
+        Livewire::test(BranchIndex::class)->call('edit', $branch->id)->set('form.map_url', 'https://maps.app.goo.gl/T6pYXPi4dyYVEDgXA')->call('save')->assertHasNoErrors();
+        $this->assertSame('https://maps.app.goo.gl/T6pYXPi4dyYVEDgXA', SiteInfo::mapUrl($branch->fresh()));
+
+        Livewire::test(BranchIndex::class)->call('edit', $branch->id)->set('form.map_url', '')->call('save')->assertHasNoErrors();
+        $this->assertStringContainsString('google.com/maps/search', SiteInfo::mapUrl($branch->fresh()));
     }
 
     public function test_staff_only_see_requests_for_their_branches(): void

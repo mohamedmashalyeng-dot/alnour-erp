@@ -76,6 +76,11 @@
                 <label class="form-label">{{ __('Address') }}</label>
                 <input wire:model="form.address" class="form-input">
             </div>
+            <div class="sm:col-span-2">
+                <label class="form-label">{{ __('Map link (Google Maps)') }}</label>
+                <input wire:model="form.map_url" class="form-input" dir="ltr" placeholder="https://maps.app.goo.gl/...">
+                @error('form.map_url') <p class="form-error">{{ $message }}</p> @enderror
+            </div>
             <div>
                 <label class="form-label">{{ __('Tax number') }}</label>
                 <input wire:model="form.tax_number" class="form-input" dir="ltr">

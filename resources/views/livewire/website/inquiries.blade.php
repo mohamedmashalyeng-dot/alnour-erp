@@ -24,10 +24,27 @@
         </div>
     </div>
 
+    @if ($status === 'spam' && ($counts['spam'] ?? 0) > 0)
+        <div class="mb-4">
+            <button wire:click="deleteSpam" wire:confirm="{{ __('Delete all spam requests permanently?') }}" class="btn-sm btn bg-rose-600 text-white hover:bg-rose-700">{{ __('Delete all spam') }} ({{ $counts['spam'] }})</button>
+        </div>
+    @endif
+
+    @if (count($selected) > 0)
+        <div class="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm">
+            <span class="font-medium">{{ __(':count selected', ['count' => count($selected)]) }}</span>
+            <button wire:click="applyToSelected('sent')" class="btn-primary btn-sm">{{ __('Sent to customer') }}</button>
+            <button wire:click="applyToSelected('spam')" wire:confirm="{{ __('Mark the selected requests as spam?') }}" class="btn-secondary btn-sm">{{ __('Spam') }}</button>
+            <button wire:click="applyToSelected('delete')" wire:confirm="{{ __('Delete the selected requests permanently?') }}" class="btn-sm btn bg-rose-600 text-white hover:bg-rose-700">{{ __('Delete') }}</button>
+            <button wire:click="$set('selected', [])" class="btn-secondary btn-sm ms-auto">{{ __('Cancel') }}</button>
+        </div>
+    @endif
+
     <div class="grid gap-3 lg:grid-cols-2">
         @forelse ($inquiries as $i)
             <div class="card card-body" wire:key="inq-{{ $i->id }}">
                 <div class="flex flex-wrap items-start gap-2">
+                    <input type="checkbox" wire:model.live="selected" value="{{ $i->id }}" class="mt-1 size-4 rounded border-slate-300" aria-label="{{ __('Select') }}">
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
                             <x-status-badge :color="$i->type->color()">{{ $i->type->label() }}</x-status-badge>
@@ -77,6 +94,7 @@
                             <button wire:click="move({{ $i->id }}, 'contacted')" class="btn-primary btn-sm">{{ __('Mark as contacted') }}</button>
                         @endif
                         @if (in_array($i->status->value, ['new', 'contacted'], true))
+                            <button wire:click="move({{ $i->id }}, 'sent')" class="btn-sm btn bg-indigo-600 text-white hover:bg-indigo-700">{{ __('Sent to customer') }}</button>
                             <button wire:click="move({{ $i->id }}, 'done')" class="btn-success btn-sm">{{ __('Completed') }}</button>
                         @endif
                         <button wire:click="startNote({{ $i->id }})" class="btn-secondary btn-sm">{{ __('Add note') }}</button>
@@ -85,6 +103,7 @@
                         @else
                             <button wire:click="move({{ $i->id }}, 'new')" class="btn-secondary btn-sm ms-auto">{{ __('Restore') }}</button>
                         @endif
+                        <button wire:click="delete({{ $i->id }})" wire:confirm="{{ __('Delete this request permanently?') }}" class="btn-sm btn text-slate-400 hover:text-rose-600">{{ __('Delete') }}</button>
                     </div>
                 @endif
             </div>

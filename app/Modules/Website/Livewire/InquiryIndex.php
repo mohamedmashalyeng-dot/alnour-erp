@@ -32,6 +32,9 @@ class InquiryIndex extends Component
 
     public string $note = '';
 
+    /** @var list<int|string> ticked cards for the bulk actions */
+    public array $selected = [];
+
     public function mount(): void
     {
         $this->authorize('website.inquiries');
@@ -41,6 +44,7 @@ class InquiryIndex extends Component
     {
         if (in_array($name, ['status', 'type', 'search'], true)) {
             $this->resetPage();
+            $this->selected = [];
         }
     }
 
@@ -50,6 +54,38 @@ class InquiryIndex extends Component
         $inquiry = $service->visibleQuery(auth()->user())->findOrFail($id);
         $service->setStatus($inquiry, InquiryStatus::from($status));
         $this->dispatch('toast', message: __('Saved successfully.'));
+    }
+
+    public function delete(int $id, InquiryService $service): void
+    {
+        $this->authorize('website.inquiries');
+        $service->delete($service->visibleQuery(auth()->user())->findOrFail($id));
+        $this->selected = array_values(array_diff($this->selected, [$id, (string) $id]));
+        $this->dispatch('toast', message: __('Deleted.'));
+    }
+
+    public function deleteSpam(InquiryService $service): void
+    {
+        $this->authorize('website.inquiries');
+        $service->deleteSpam(auth()->user());
+        $this->selected = [];
+        $this->resetPage();
+        $this->dispatch('toast', message: __('Deleted.'));
+    }
+
+    /** Bulk actions on the ticked cards: 'delete' or a status value. */
+    public function applyToSelected(string $action, InquiryService $service): void
+    {
+        $this->authorize('website.inquiries');
+        $ids = array_values(array_unique(array_filter(array_map('intval', $this->selected))));
+        $status = $action === 'delete' ? null : InquiryStatus::from($action);
+
+        foreach ($service->visibleQuery(auth()->user())->whereIn('id', $ids)->get() as $inquiry) {
+            $status ? $service->setStatus($inquiry, $status) : $service->delete($inquiry);
+        }
+
+        $this->selected = [];
+        $this->dispatch('toast', message: $status ? __('Saved successfully.') : __('Deleted.'));
     }
 
     public function startNote(int $id, InquiryService $service): void

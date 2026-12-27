@@ -91,6 +91,9 @@ class SiteInfo
 
     public static function mapUrl(Branch $branch): ?string
     {
+        if (filled($branch->map_url)) {
+            return $branch->map_url;
+        }
         $q = trim(implode(' ', array_filter([$branch->address, $branch->city])));
 
         return $q === '' ? null : 'https://www.google.com/maps/search/?api=1&query='.rawurlencode($q);

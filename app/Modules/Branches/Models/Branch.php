@@ -17,7 +17,7 @@ class Branch extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['code', 'name', 'name_en', 'phone', 'email', 'address', 'city', 'tax_number', 'is_active', 'notes'];
+    protected $fillable = ['code', 'name', 'name_en', 'phone', 'email', 'address', 'city', 'map_url', 'tax_number', 'is_active', 'notes'];
 
     protected function casts(): array
     {

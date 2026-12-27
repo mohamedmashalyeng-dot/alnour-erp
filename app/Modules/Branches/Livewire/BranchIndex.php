@@ -38,7 +38,7 @@ class BranchIndex extends Component
         $this->authorize('branches.manage');
         $branch = Branch::findOrFail($id);
         $this->editingId = $branch->id;
-        $this->form = $branch->only(['code', 'name', 'name_en', 'phone', 'email', 'address', 'city', 'tax_number', 'notes', 'is_active']);
+        $this->form = $branch->only(['code', 'name', 'name_en', 'phone', 'email', 'address', 'city', 'map_url', 'tax_number', 'notes', 'is_active']);
         $this->resetValidation();
         $this->showForm = true;
     }
@@ -54,11 +54,14 @@ class BranchIndex extends Component
             'form.email' => ['nullable', 'email', 'max:255'],
             'form.address' => ['nullable', 'string', 'max:255'],
             'form.city' => ['nullable', 'string', 'max:255'],
+            // Only Google Maps links: the site shows this as a button, so other hosts / schemes are refused.
+            'form.map_url' => ['nullable', 'string', 'max:500', 'url:https', 'regex:~^https://(maps\.app\.goo\.gl|goo\.gl/maps|(www\.)?google\.com/maps|maps\.google\.com)(/|\?|$)~i'],
             'form.tax_number' => ['nullable', 'string', 'max:64'],
             'form.notes' => ['nullable', 'string', 'max:2000'],
             'form.is_active' => ['boolean'],
         ])['form'];
         $data['code'] = strtoupper($data['code']);
+        $data['map_url'] = ($data['map_url'] ?? '') !== '' ? $data['map_url'] : null;
 
         if ($this->editingId) {
             $branch = Branch::findOrFail($this->editingId);
@@ -85,7 +88,7 @@ class BranchIndex extends Component
     private function resetForm(): void
     {
         $this->editingId = null;
-        $this->form = ['code' => '', 'name' => '', 'name_en' => '', 'phone' => '', 'email' => '', 'address' => '', 'city' => '', 'tax_number' => '', 'notes' => '', 'is_active' => true];
+        $this->form = ['code' => '', 'name' => '', 'name_en' => '', 'phone' => '', 'email' => '', 'address' => '', 'city' => '', 'map_url' => '', 'tax_number' => '', 'notes' => '', 'is_active' => true];
         $this->resetValidation();
     }
 

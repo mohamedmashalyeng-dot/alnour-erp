@@ -24,6 +24,7 @@
                 <dt class="text-slate-500">{{ __('Name (English)') }}</dt><dd class="col-span-2">{{ $branch->name_en ?: '—' }}</dd>
                 <dt class="text-slate-500">{{ __('City') }}</dt><dd class="col-span-2">{{ $branch->city ?: '—' }}</dd>
                 <dt class="text-slate-500">{{ __('Address') }}</dt><dd class="col-span-2">{{ $branch->address ?: '—' }}</dd>
+                @if ($branch->map_url)<dt class="text-slate-500">{{ __('Map link (Google Maps)') }}</dt><dd class="col-span-2"><a href="{{ $branch->map_url }}" target="_blank" rel="noopener" class="text-brand-700 hover:underline" dir="ltr">{{ $branch->map_url }}</a></dd>@endif
                 <dt class="text-slate-500">{{ __('Phone') }}</dt><dd class="col-span-2" dir="ltr">{{ $branch->phone ?: '—' }}</dd>
                 <dt class="text-slate-500">{{ __('Email') }}</dt><dd class="col-span-2" dir="ltr">{{ $branch->email ?: '—' }}</dd>
                 <dt class="text-slate-500">{{ __('Tax number') }}</dt><dd class="col-span-2" dir="ltr">{{ $branch->tax_number ?: '—' }}</dd>

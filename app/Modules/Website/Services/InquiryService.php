@@ -46,6 +46,32 @@ class InquiryService
         return $inquiry;
     }
 
+    /** Permanently removes one request (spam, test or duplicate). The audit log keeps who deleted what, without the customer's details. */
+    public function delete(WebsiteInquiry $inquiry): void
+    {
+        Gate::authorize('website.inquiries');
+        $this->authorizeBranch($inquiry);
+
+        $this->audit->log('website.inquiry_deleted', $inquiry, [
+            'type' => $inquiry->type->value,
+            'status' => $inquiry->status->value,
+        ], [], $inquiry->branch_id);
+        $inquiry->delete();
+    }
+
+    /** Deletes every spam request the user can see; returns how many were removed. */
+    public function deleteSpam(User $user): int
+    {
+        Gate::authorize('website.inquiries');
+
+        $count = $this->visibleQuery($user)->where('status', InquiryStatus::Spam->value)->delete();
+        if ($count > 0) {
+            $this->audit->log('website.inquiry_spam_cleared', null, [], ['count' => $count]);
+        }
+
+        return $count;
+    }
+
     /** Inquiries for a specific branch are visible to that branch's staff; unassigned ones to everyone handling requests. */
     public function authorizeBranch(WebsiteInquiry $inquiry): void
     {
