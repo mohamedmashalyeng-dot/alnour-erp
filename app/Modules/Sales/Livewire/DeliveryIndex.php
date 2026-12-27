@@ -198,7 +198,7 @@ class DeliveryIndex extends Component
         $today = today()->toDateString();
         $live = fn (): Builder => Sale::query()->whereIn('branch_id', $branchIds)
             ->whereIn('status', [SaleStatus::Completed->value, SaleStatus::PartiallyPaid->value]);
-        $balance = 'total - returned_amount - paid_amount + refunded_amount';
+        $balance = 'CAST(total AS SIGNED) - CAST(returned_amount AS SIGNED) - CAST(paid_amount AS SIGNED) + CAST(refunded_amount AS SIGNED)';
 
         $open = $live()->whereIn('delivery_status', DeliveryStatus::open());
         $summary = [

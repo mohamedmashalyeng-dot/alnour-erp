@@ -272,7 +272,7 @@ class FinancialReports
                     'total' => $po->total, 'due' => $po->balanceDue(), 'route' => route('purchases.show', $po)]);
         } else {
             $docs = Sale::with('customer:id,name')->whereIn('branch_id', $branchIds)->whereIn('status', CustomerLedger::OPEN_STATUSES)
-                ->whereRaw('total - returned_amount - paid_amount + refunded_amount > 0')->where('sold_at', '<=', $as)->get()
+                ->whereRaw('CAST(total AS SIGNED) - CAST(returned_amount AS SIGNED) - CAST(paid_amount AS SIGNED) + CAST(refunded_amount AS SIGNED) > 0')->where('sold_at', '<=', $as)->get()
                 ->map(fn ($s) => (object) ['id' => $s->id, 'number' => $s->invoice_number, 'party' => $s->customer?->name ?? __('Walk-in customer'), 'date' => $s->sold_at,
                     'total' => $s->total, 'due' => $s->balanceDue(), 'route' => route('sales.show', $s)]);
         }

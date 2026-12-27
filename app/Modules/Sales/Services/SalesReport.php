@@ -34,7 +34,7 @@ class SalesReport
 
         $receivables = (int) Sale::query()->whereIn('branch_id', $branchIds)
             ->whereIn('status', CustomerLedger::OPEN_STATUSES)
-            ->sum(DB::raw('total - returned_amount - paid_amount + refunded_amount'));
+            ->sum(DB::raw('CASE WHEN CAST(total AS SIGNED) - CAST(returned_amount AS SIGNED) - CAST(paid_amount AS SIGNED) + CAST(refunded_amount AS SIGNED) > 0 THEN CAST(total AS SIGNED) - CAST(returned_amount AS SIGNED) - CAST(paid_amount AS SIGNED) + CAST(refunded_amount AS SIGNED) ELSE 0 END'));
 
         return [
             'invoices' => (int) $row->invoices,

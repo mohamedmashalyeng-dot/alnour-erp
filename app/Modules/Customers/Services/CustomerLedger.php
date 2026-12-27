@@ -22,14 +22,14 @@ class CustomerLedger
         return $query->addSelect([
             'total_purchases' => Sale::query()->selectRaw('COALESCE(SUM(total - returned_amount),0)')
                 ->whereColumn('customer_id', 'customers.id')->whereIn('status', self::OPEN_STATUSES),
-            'balance' => Sale::query()->selectRaw('COALESCE(SUM(total - returned_amount - paid_amount + refunded_amount),0)')
+            'balance' => Sale::query()->selectRaw('COALESCE(SUM(CAST(total AS SIGNED) - CAST(returned_amount AS SIGNED) - CAST(paid_amount AS SIGNED) + CAST(refunded_amount AS SIGNED)),0)')
                 ->whereColumn('customer_id', 'customers.id')->whereIn('status', self::OPEN_STATUSES),
         ]);
     }
 
     public function onlyWithBalance(Builder $query): Builder
     {
-        return $query->whereRaw('(SELECT COALESCE(SUM(total - returned_amount - paid_amount + refunded_amount),0) FROM sales WHERE sales.customer_id = customers.id AND status IN (?, ?, ?)) > 0', self::OPEN_STATUSES);
+        return $query->whereRaw('(SELECT COALESCE(SUM(CAST(total AS SIGNED) - CAST(returned_amount AS SIGNED) - CAST(paid_amount AS SIGNED) + CAST(refunded_amount AS SIGNED)),0) FROM sales WHERE sales.customer_id = customers.id AND status IN (?, ?, ?)) > 0', self::OPEN_STATUSES);
     }
 
     /** @return array{purchases:int, paid:int, balance:int, invoices:int} */
@@ -37,8 +37,8 @@ class CustomerLedger
     {
         $row = Sale::where('customer_id', $customer->id)->whereIn('status', self::OPEN_STATUSES)
             ->selectRaw('COUNT(*) as invoices, COALESCE(SUM(total - returned_amount),0) as purchases,
-                COALESCE(SUM(paid_amount - refunded_amount),0) as paid,
-                COALESCE(SUM(total - returned_amount - paid_amount + refunded_amount),0) as balance')
+                COALESCE(SUM(CAST(paid_amount AS SIGNED) - CAST(refunded_amount AS SIGNED)),0) as paid,
+                COALESCE(SUM(CAST(total AS SIGNED) - CAST(returned_amount AS SIGNED) - CAST(paid_amount AS SIGNED) + CAST(refunded_amount AS SIGNED)),0) as balance')
             ->first();
 
         return ['purchases' => (int) $row->purchases, 'paid' => (int) $row->paid, 'balance' => (int) $row->balance, 'invoices' => (int) $row->invoices];

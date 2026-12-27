@@ -281,7 +281,7 @@ class ReportEngine
             ->whereBetween('s.sold_at', [$from.' 00:00:00', $to.' 23:59:59'])
             ->groupBy('c.id')
             ->selectRaw('c.id as k, MAX(c.name) as label, MAX(c.phone) as phone, COUNT(*) as invoices, SUM(s.total - s.returned_amount) as revenue,
-                SUM(s.total - s.returned_amount - s.paid_amount + s.refunded_amount) as balance, MAX(s.sold_at) as last_purchase')
+                SUM(CAST(s.total AS SIGNED) - CAST(s.returned_amount AS SIGNED) - CAST(s.paid_amount AS SIGNED) + CAST(s.refunded_amount AS SIGNED)) as balance, MAX(s.sold_at) as last_purchase')
             ->orderByDesc('revenue')->limit(500)->get()
             ->map(fn ($r) => ['key' => (string) $r->k, 'label' => $r->label, 'phone' => $r->phone, 'invoices' => (int) $r->invoices,
                 'revenue' => (int) $r->revenue, 'balance' => (int) $r->balance, 'last' => substr((string) $r->last_purchase, 0, 10)])->all();
@@ -302,7 +302,7 @@ class ReportEngine
             ->whereBetween('paid_at', [$from.' 00:00:00', $to.' 23:59:59'])
             ->groupBy('supplier_id')->selectRaw('supplier_id, SUM(amount) as paid');
         $balance = DB::table('purchase_orders')->whereIn('branch_id', $branchIds ?: [0])->where('status', PurchaseStatus::Received->value)
-            ->groupBy('supplier_id')->selectRaw('supplier_id, SUM(total - paid_amount) as balance');
+            ->groupBy('supplier_id')->selectRaw('supplier_id, SUM(CAST(total AS SIGNED) - CAST(paid_amount AS SIGNED)) as balance');
 
         $rows = DB::table('suppliers as sp')
             ->leftJoinSub($purch, 'pu', 'pu.supplier_id', '=', 'sp.id')

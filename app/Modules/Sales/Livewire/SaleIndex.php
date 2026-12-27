@@ -97,7 +97,7 @@ class SaleIndex extends Component
     /** Applies the selected tab (all / settled / balance due / cancelled). */
     private function tabbed($query, string $tab)
     {
-        $balance = 'total - returned_amount - paid_amount + refunded_amount';
+        $balance = 'CAST(total AS SIGNED) - CAST(returned_amount AS SIGNED) - CAST(paid_amount AS SIGNED) + CAST(refunded_amount AS SIGNED)';
         $open = CustomerLedger::OPEN_STATUSES;
 
         return $query
@@ -146,7 +146,7 @@ class SaleIndex extends Component
     public function render(BranchAccess $access)
     {
         $branchIds = $this->branch ? [$this->branch] : $access->allowedIds();
-        $balance = 'total - returned_amount - paid_amount + refunded_amount';
+        $balance = 'CAST(total AS SIGNED) - CAST(returned_amount AS SIGNED) - CAST(paid_amount AS SIGNED) + CAST(refunded_amount AS SIGNED)';
         $open = CustomerLedger::OPEN_STATUSES;
         $tab = $this->currentTab();
 
