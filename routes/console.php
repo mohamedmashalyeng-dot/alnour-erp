@@ -24,17 +24,28 @@ Artisan::command('erp:prune-cache', function () {
 })->purpose('Remove cache files older than a day');
 
 // Shared hosting: one cron entry runs `php artisan schedule:run` every minute.
-Schedule::command('imports:run --seconds=50')->everyMinute()->withoutOverlapping();
+//
+// Every task runs INSIDE the scheduler's own PHP process (Schedule::call + Artisan::call), never as
+// Schedule::command(), which starts a child process through proc_open(); Hostinger disables proc_open, so
+// those tasks never ran (and logged "The Process class relies on proc_open" on every tick).
+$runArtisan = function (string $command, array $arguments = []): void {
+    if (Artisan::call($command, $arguments) !== 0) {
+        throw new RuntimeException("$command failed: ".trim(Artisan::output()));
+    }
+};
+$backupArguments = ['--files' => true] + (config('erp.backup.offsite') ? ['--offsite' => true] : []);
+
+Schedule::call(fn () => $runArtisan('imports:run', ['--seconds' => 50]))->name('imports:run')->everyMinute()->withoutOverlapping();
 
 // Nightly verified backup (keeps BACKUP_KEEP, default 30) with private uploads. When an off-site channel is
 // configured the same run encrypts it and sends it away from this server. Failures are logged.
-Schedule::command('erp:backup --files'.(config('erp.backup.offsite') ? ' --offsite' : ''))->dailyAt('01:30')->withoutOverlapping();
+Schedule::call(fn () => $runArtisan('erp:backup', $backupArguments))->name('erp:backup')->dailyAt('01:30')->withoutOverlapping();
 // Catch-up: a daily task only fires if a scheduler tick lands in its exact minute. When the host cron is missing
 // (or the server was down at 01:30) the fallback scheduler may never hit that minute, so make the backup
 // whenever the newest one is more than 25 hours old. With a working cron this never triggers.
-Schedule::command('erp:backup --files'.(config('erp.backup.offsite') ? ' --offsite' : ''))
+Schedule::call(fn () => $runArtisan('erp:backup', $backupArguments))->name('erp:backup-catch-up')
     ->everyThirtyMinutes()
     ->when(fn () => (app(\App\Modules\Core\Services\BackupService::class)->latest()['age_hours'] ?? 999) > 25)
     ->withoutOverlapping();
-Schedule::command('erp:integrity')->dailyAt('02:15');
-Schedule::command('erp:prune-cache')->dailyAt('03:00');
+Schedule::call(fn () => $runArtisan('erp:integrity'))->name('erp:integrity')->dailyAt('02:15');
+Schedule::call(fn () => $runArtisan('erp:prune-cache'))->name('erp:prune-cache')->dailyAt('03:00');
