@@ -3,14 +3,60 @@
         <x-slot:actions><a href="{{ route('returns.index') }}" class="btn-secondary">{{ __('Back') }}</a></x-slot:actions>
     </x-page-header>
 
-    <form wire:submit="find" class="card card-body mb-6 flex flex-wrap items-end gap-3">
-        <div class="grow">
-            <label class="form-label">{{ __('Original invoice number') }}</label>
-            <input wire:model="invoice" class="form-input font-mono" dir="ltr" placeholder="INV-B01-2026-000001" autofocus>
-            @error('invoice') <p class="form-error">{{ $message }}</p> @enderror
+    <div class="card card-body mb-6"
+         x-data="{
+            ctx: null, cam: false, stream: null, timer: null, camError: '',
+            beep(ok) {
+                try {
+                    this.ctx ??= new (window.AudioContext || window.webkitAudioContext)();
+                    const tones = ok ? [[1200, 0.12]] : [[300, 0.15], [220, 0.25]];
+                    let t = this.ctx.currentTime;
+                    tones.forEach(([f, d]) => {
+                        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+                        o.type = 'square'; o.frequency.value = f; g.gain.value = 0.15;
+                        o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + d); t += d + 0.03;
+                    });
+                } catch (e) {}
+            },
+            async startCam() {
+                this.camError = '';
+                if (! ('BarcodeDetector' in window)) { this.camError = @js(__('This browser cannot scan with the camera. Use the barcode scanner or type the number.')); return; }
+                try {
+                    this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+                    this.cam = true;
+                    await this.$nextTick();
+                    this.$refs.video.srcObject = this.stream;
+                    await this.$refs.video.play();
+                    const det = new BarcodeDetector({ formats: ['qr_code'] });
+                    this.timer = setInterval(async () => {
+                        try {
+                            const found = await det.detect(this.$refs.video);
+                            if (found.length) { this.stopCam(); $wire.set('invoice', found[0].rawValue); $wire.find(); }
+                        } catch (e) {}
+                    }, 300);
+                } catch (e) { this.camError = @js(__('Could not open the camera.')); this.stopCam(); }
+            },
+            stopCam() {
+                clearInterval(this.timer);
+                this.stream?.getTracks().forEach(t => t.stop());
+                this.stream = null; this.cam = false;
+            },
+         }"
+         x-init="$nextTick(() => $refs.scan.focus())"
+         @return-beep.window="beep($event.detail.ok); if (! $event.detail.ok) { $refs.scan.select() }"
+         @keydown.f4.window.prevent="$refs.scan.focus()">
+        <div class="flex flex-wrap items-end gap-3">
+            <div class="grow">
+                <label class="form-label">{{ __('Scan the invoice QR code or type the invoice number') }}</label>
+                <input x-ref="scan" wire:model="invoice" wire:keydown.enter.prevent="find" class="form-input font-mono" dir="ltr" autocomplete="off" placeholder="INV-B01-2026-000001">
+                @error('invoice') <p class="form-error">{{ $message }}</p> @enderror
+            </div>
+            <button type="button" wire:click="find" class="btn-primary"><x-icon name="search" class="size-4" />{{ __('Find invoice') }}</button>
+            <button type="button" x-on:click="cam ? stopCam() : startCam()" class="btn-secondary" x-text="cam ? @js(__('Stop camera')) : @js(__('Scan with camera'))"></button>
         </div>
-        <button class="btn-primary"><x-icon name="search" class="size-4" />{{ __('Find invoice') }}</button>
-    </form>
+        <p x-show="camError" x-text="camError" class="form-error mt-2"></p>
+        <video x-ref="video" x-show="cam" playsinline muted class="mt-3 max-h-64 w-full rounded-lg bg-black object-contain"></video>
+    </div>
 
     @if ($sale)
         <div class="grid gap-6 xl:grid-cols-3">

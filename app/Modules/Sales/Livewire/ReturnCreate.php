@@ -50,21 +50,37 @@ class ReturnCreate extends Component
     {
         $this->saleId = null;
         $this->lines = [];
-        $sale = Sale::with('items')->where('invoice_number', trim($this->invoice))->first();
+        $this->resetErrorBag();
+        $this->invoice = $this->normalizeInvoice($this->invoice);
+        $sale = Sale::with('items')->where('invoice_number', $this->invoice)->first();
         if (! $sale || ! $access->canAccess($sale->branch_id)) {
             $this->addError('invoice', __('Invoice not found.'));
+            $this->dispatch('return-beep', ok: false);
 
             return;
         }
         if (! in_array($sale->status, [SaleStatus::Completed, SaleStatus::PartiallyPaid, SaleStatus::Refunded], true)) {
             $this->addError('invoice', __('Returns are only possible for completed invoices.'));
+            $this->dispatch('return-beep', ok: false);
 
             return;
         }
+        $this->dispatch('return-beep', ok: true);
         $this->saleId = $sale->id;
         foreach ($sale->items as $item) {
             $this->lines[$item->id] = ['qty' => '0', 'condition' => ItemCondition::Good->value, 'disposition' => ReturnDisposition::Restock->value];
         }
+    }
+
+    /** The invoice QR holds the invoice number (or a link/text containing it): pull the number out of whatever was scanned or typed. */
+    private function normalizeInvoice(string $raw): string
+    {
+        $raw = trim($raw);
+        if (preg_match('/[A-Z0-9]+(?:-[A-Z0-9]+)*-\d{4}-\d+/i', $raw, $m)) {
+            return strtoupper($m[0]);
+        }
+
+        return $raw;
     }
 
     public function submit(ReturnService $returns)
