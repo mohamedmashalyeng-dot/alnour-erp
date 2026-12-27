@@ -85,9 +85,15 @@ class StorefrontController extends Controller
         if (filled($request->input('website'))) {
             return redirect()->route('shop.home')->with('inquiry_sent', true);
         }
+        // Advertising spam always carries a link or a domain name; customers asking about glasses do not.
+        // Dropped silently (same answer as the honeypot) so bots get no hint to adapt.
+        if (preg_match('~(https?://|www\.|\b[a-z0-9-]+\.(?:com|org|net|site|pro|business|store|info|biz|xyz|online|top)\b)~i', (string) $request->input('message').' '.(string) $request->input('name'))) {
+            return redirect()->route('shop.home')->with('inquiry_sent', true);
+        }
 
         $data = $request->validate([
-            'type' => ['required', Rule::enum(InquiryType::class)],
+            // Eye-exam bookings are not offered on the website (the shop sells glasses only).
+            'type' => ['required', Rule::in([InquiryType::Product->value, InquiryType::Contact->value])],
             'name' => ['required', 'string', 'min:2', 'max:100'],
             'phone' => ['required', 'string', 'regex:/^\+?[0-9 \-]{7,20}$/'],
             'message' => ['nullable', 'string', 'max:1000'],

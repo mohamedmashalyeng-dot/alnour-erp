@@ -2,7 +2,7 @@
     /** Inquiry form. Pass $product (optional) and $defaultType. */
     $site ??= app(\App\Modules\Website\Support\SiteInfo::class);
     $product ??= null;
-    $defaultType = old('type', $defaultType ?? ($product ? 'product' : 'exam'));
+    $defaultType = $product ? 'product' : 'contact';
     $branches = $site->branches();
 @endphp
 <div id="inquiry" class="scroll-mt-28">
@@ -21,21 +21,7 @@
             {{-- Honeypot: hidden from people, filled by bots. --}}
             <div class="hidden" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
 
-            @unless ($product)
-                <fieldset>
-                    <legend class="form-label">{{ __('How can we help?') }}</legend>
-                    <div class="grid grid-cols-2 gap-2">
-                        @foreach (['exam' => [__('Book an eye exam'), 'eye'], 'contact' => [__('Ask a question'), 'chat']] as $value => [$label, $icon])
-                            <label class="choice">
-                                <input type="radio" name="type" value="{{ $value }}" class="peer sr-only" @checked($defaultType === $value)>
-                                <span class="choice-box"><x-icon :name="$icon" class="size-5" />{{ $label }}</span>
-                            </label>
-                        @endforeach
-                    </div>
-                </fieldset>
-            @else
-                <input type="hidden" name="type" value="product">
-            @endunless
+            <input type="hidden" name="type" value="{{ $defaultType }}">
 
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
@@ -61,8 +47,8 @@
                 @elseif ($branches->count() === 1)
                     <input type="hidden" name="branch_id" value="{{ $branches->first()->id }}">
                 @endif
-                <div @if (! $product) data-show-for="exam" @endif>
-                    <label class="form-label" for="inq-date">{{ $product ? __('When would you like to visit?') : __('Preferred date') }}</label>
+                <div>
+                    <label class="form-label" for="inq-date">{{ __('When would you like to visit?') }}</label>
                     <input id="inq-date" type="date" name="preferred_date" value="{{ old('preferred_date') }}" min="{{ now()->toDateString() }}" class="form-input">
                     @error('preferred_date') <p class="form-error">{{ $message }}</p> @enderror
                 </div>

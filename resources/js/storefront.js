@@ -57,7 +57,7 @@ document.querySelectorAll('form[data-autosubmit]').forEach((form) => {
     });
 });
 
-// Inquiry form: the date field only matters for eye-exam bookings.
+// Inquiry form: show only the fields that belong to the chosen type (if the form has a type switch).
 document.querySelectorAll('[data-type-form]').forEach((form) => {
     const sync = () => {
         const type = form.querySelector('input[name=type]:checked')?.value;

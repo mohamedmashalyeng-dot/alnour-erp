@@ -100,12 +100,33 @@ class WebsiteTest extends TestCase
     {
         $hidden = Product::factory()->create();
 
-        $this->post(route('shop.inquiry'), ['type' => 'exam', 'name' => 'x', 'phone' => 'abc'])->assertSessionHasErrors(['name', 'phone']);
+        $this->post(route('shop.inquiry'), ['type' => 'contact', 'name' => 'x', 'phone' => 'abc'])->assertSessionHasErrors(['name', 'phone']);
         $this->post(route('shop.inquiry'), ['type' => 'product', 'name' => 'سارة', 'phone' => '01012345678', 'product_id' => $hidden->id])
             ->assertSessionHasErrors('product_id');
-        $this->post(route('shop.inquiry'), ['type' => 'exam', 'name' => 'Bot', 'phone' => '01012345678', 'website' => 'http://spam'])
+        $this->post(route('shop.inquiry'), ['type' => 'contact', 'name' => 'Bot', 'phone' => '01012345678', 'website' => 'http://spam'])
             ->assertRedirect(route('shop.home'));
         $this->assertSame(0, WebsiteInquiry::count());
+    }
+
+    public function test_the_website_does_not_offer_eye_exam_booking(): void
+    {
+        $this->get(route('shop.home'))->assertOk()
+            ->assertDontSee('id="book"', false)
+            ->assertDontSee('href="#book"', false);
+
+        $this->post(route('shop.inquiry'), ['type' => 'exam', 'name' => 'Sara', 'phone' => '01012345678'])->assertSessionHasErrors('type');
+        $this->assertSame(0, WebsiteInquiry::count());
+    }
+
+    public function test_advertising_spam_with_links_is_dropped_and_a_normal_question_is_kept(): void
+    {
+        $spam = ['type' => 'contact', 'name' => 'Austin', 'phone' => '249216029', 'message' => 'Submit alnouroptical.store in Google index: indexsubmit.pro'];
+        $this->post(route('shop.inquiry'), $spam)->assertRedirect(route('shop.home'));
+        $this->post(route('shop.inquiry'), ['message' => 'see https://spam.example'] + $spam)->assertRedirect(route('shop.home'));
+        $this->assertSame(0, WebsiteInquiry::count());
+
+        $this->post(route('shop.inquiry'), ['type' => 'contact', 'name' => 'Sara', 'phone' => '01012345678', 'message' => 'هل عندكم نظارة شمس للأطفال؟']);
+        $this->assertSame(1, WebsiteInquiry::count());
     }
 
     public function test_staff_only_see_requests_for_their_branches(): void
@@ -113,7 +134,7 @@ class WebsiteTest extends TestCase
         $mine = Branch::factory()->create();
         $other = Branch::factory()->create();
         foreach ([[$mine, 'لفرعي'], [$other, 'لفرع آخر'], [null, 'بدون فرع']] as [$b, $name]) {
-            $this->post(route('shop.inquiry'), ['type' => 'exam', 'name' => $name, 'phone' => '01012345678', 'branch_id' => $b?->id]);
+            $this->post(route('shop.inquiry'), ['type' => 'contact', 'name' => $name, 'phone' => '01012345678', 'branch_id' => $b?->id]);
         }
 
         $this->actingAsRole('cashier', [$mine]);

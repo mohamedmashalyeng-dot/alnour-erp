@@ -9,18 +9,15 @@
         ['icon' => 'eye', 'title' => __('Prescription lenses'), 'text' => __('Single-vision, bifocal and progressive lenses with the latest coatings.')],
         ['icon' => 'sparkles', 'title' => __('Contact lenses'), 'text' => __('Daily, monthly and coloured contact lenses with care solutions.')],
         ['icon' => 'heart', 'title' => __('Prosthetic eyes'), 'text' => __('Custom-made prosthetic eyes with a natural look and comfortable fit.')],
-        ['icon' => 'user', 'title' => __('Eye consultations'), 'text' => __('Computerised eye exams and advice from our specialists.')],
     ];
     $whyUs = [
         ['icon' => 'heart', 'title' => __('Care for your eye health')],
         ['icon' => 'wrench', 'title' => __('Free after-sales service')],
         ['icon' => 'shield', 'title' => __('Genuine, quality products')],
-        ['icon' => 'user', 'title' => __('Medical consultations')],
         ['icon' => 'map-pin', 'title' => __('Branches near you')],
         ['icon' => 'sparkles', 'title' => __('Variety and innovation')],
     ];
     $values = [__('Care'), __('Quality'), __('Trust'), __('Fair prices')];
-    $examWhatsapp = $site->whatsappUrl(__('Hello, I would like to book an eye exam.'));
 @endphp
 
 @section('content')
@@ -44,7 +41,7 @@
                 @if ($site->get('hero_subtitle'))<p class="mt-5 max-w-xl text-lg text-slate-300">{{ $site->get('hero_subtitle') }}</p>@endif
                 <div class="mt-8 flex flex-wrap gap-3">
                     <a href="{{ route('shop.products') }}" class="btn-primary rounded-full px-6 py-3 text-base">{{ __('Browse products') }} <x-icon name="{{ app()->getLocale() === 'ar' ? 'chevron-left' : 'chevron-right' }}" class="size-4" /></a>
-                    <a href="#book" class="btn rounded-full bg-white/10 px-6 py-3 text-base text-white ring-1 ring-white/20 hover:bg-white/15">{{ __('Book an eye exam') }}</a>
+                    <a href="#branches" class="btn rounded-full bg-white/10 px-6 py-3 text-base text-white ring-1 ring-white/20 hover:bg-white/15">{{ __('Our branches') }}</a>
                 </div>
                 <dl class="mt-12 grid max-w-md grid-cols-3 gap-6 border-t border-white/10 pt-6">
                     <div><dt class="text-xs text-slate-400">{{ __('Branches') }}</dt><dd class="mt-1 text-2xl font-bold">{{ $site->branches()->count() }}</dd></div>
@@ -153,28 +150,6 @@
                         </div>
                     @endforeach
                 </div>
-            </div>
-        </div>
-    </section>
-
-    {{-- Booking --}}
-    <section id="book" class="site-container scroll-mt-24 py-20">
-        <div class="grid overflow-hidden rounded-[2rem] bg-brand-50 ring-1 ring-brand-100 lg:grid-cols-5">
-            <div class="p-8 sm:p-10 lg:col-span-2">
-                <p class="section-kicker">{{ __('Free consultation') }}</p>
-                <h2 class="section-title">{{ __('Book your eye exam') }}</h2>
-                <p class="mt-4 text-slate-600">{{ __('Leave your number and choose a branch and a day. We will call you to confirm the appointment.') }}</p>
-                <ul class="mt-6 space-y-3 text-sm text-ink-800">
-                    <li class="flex items-center gap-2"><x-icon name="check" class="size-5 text-brand-600" />{{ __('Computerised eye exam') }}</li>
-                    <li class="flex items-center gap-2"><x-icon name="check" class="size-5 text-brand-600" />{{ __('Advice on the right lenses and frames') }}</li>
-                    <li class="flex items-center gap-2"><x-icon name="check" class="size-5 text-brand-600" />{{ __('No waiting at the branch') }}</li>
-                </ul>
-                @if ($examWhatsapp)
-                    <a href="{{ $examWhatsapp }}" target="_blank" rel="noopener" class="mt-8 inline-flex items-center gap-2 font-semibold text-emerald-700 hover:underline"><x-icon name="chat" class="size-5" />{{ __('Or book on WhatsApp') }}</a>
-                @endif
-            </div>
-            <div class="bg-white p-8 sm:p-10 lg:col-span-3">
-                @include('storefront.partials.inquiry-form', ['site' => $site, 'product' => null, 'defaultType' => 'exam'])
             </div>
         </div>
     </section>
