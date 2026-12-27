@@ -46,6 +46,39 @@ class PosAndPagesTest extends TestCase
         $this->assertSame(1, $this->qty($branch, $product));
     }
 
+    public function test_quick_sale_beeps_asks_for_the_customer_and_completes_the_invoice(): void
+    {
+        $branch = Branch::factory()->create();
+        $product = Product::factory()->create(['selling_price' => 25000, 'barcode' => '2900000000017']);
+        $this->stock($branch, $product, 3);
+        $this->actingAsRole('cashier', [$branch]);
+
+        Livewire::test(Pos::class)
+            ->set('quickSale', true)
+            ->set('scan', 'unknown-code')->call('scanCode')
+            ->assertDispatched('pos-beep', ok: false)
+            ->assertSet('showQuick', false)
+            ->set('scan', '2900000000017')->call('scanCode')
+            ->assertDispatched('pos-beep', ok: true)
+            ->assertSet('showQuick', true)
+            ->set('scan', '2900000000017')->call('scanCode')
+            ->assertSet('cart.'.$product->id.'.qty', 2)
+            ->assertSet('showQuick', true)
+            ->call('completeQuick')
+            ->assertHasErrors(['quick.name', 'quick.phone'])
+            ->set('quick.name', 'Ahmed Ali')->set('quick.phone', '01012345678')->set('quick.method', 'cash')
+            ->call('completeQuick')
+            ->assertHasNoErrors()
+            ->assertSet('cart', [])
+            ->assertSet('showQuick', false);
+
+        $sale = Sale::sole();
+        $this->assertSame(50000, $sale->total);
+        $this->assertSame(50000, $sale->paid_amount);
+        $this->assertSame('Ahmed Ali', $sale->customer->name);
+        $this->assertSame(1, $this->qty($branch, $product));
+    }
+
     public function test_pos_search_lists_products_never_stocked_in_the_branch(): void
     {
         $branch = Branch::factory()->create();

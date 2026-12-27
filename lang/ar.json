@@ -1,4 +1,8 @@
 {
+    "Scan another item or fill in the customer": "امسح صنفًا آخر أو أكمل بيانات العميل",
+    "Quick sale on scan": "بيع سريع عند المسح",
+    "Quick sale": "بيع سريع",
+    "Customer name": "اسم العميل",
     ".xlsx or .csv, first sheet, first row = column headers. Macro files (.xlsm) are refused; formulas are never executed.": "‎.xlsx أو ‎.csv، الورقة الأولى، والصف الأول = عناوين الأعمدة. ملفات الماكرو (‎.xlsm) مرفوضة، ولا تُنفّذ المعادلات أبدًا.",
     ":a absent, :u unpaid leave": ":a غياب، :u إجازة بدون راتب",
     ":bucket days": ":bucket يوم",

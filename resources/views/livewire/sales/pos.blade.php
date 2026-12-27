@@ -1,7 +1,23 @@
-<div x-data="{ focusScan() { this.$nextTick(() => this.$refs.scan?.focus()) } }"
+<div x-data="{
+        focusScan() { this.$nextTick(() => (this.$refs.qscan || this.$refs.scan)?.focus()) },
+        ctx: null,
+        beep(ok) {
+            try {
+                this.ctx ??= new (window.AudioContext || window.webkitAudioContext)();
+                const tones = ok ? [[1200, 0.12]] : [[300, 0.15], [220, 0.25]];
+                let t = this.ctx.currentTime;
+                tones.forEach(([f, d]) => {
+                    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+                    o.type = 'square'; o.frequency.value = f; g.gain.value = 0.15;
+                    o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + d); t += d + 0.03;
+                });
+            } catch (e) {}
+        },
+     }"
      x-init="focusScan()"
      @pos-focus-scan.window="focusScan()"
-     @pos-sale-completed.window="focusScan()"
+     @pos-beep.window="beep($event.detail.ok)"
+     @pos-sale-completed.window="focusScan(); if ($wire.quickSale && $event.detail.receiptUrl) window.open($event.detail.receiptUrl, '_blank')"
      @keydown.f2.window.prevent="$refs.search.focus()"
      @keydown.f4.window.prevent="$refs.scan.focus()">
 
@@ -11,6 +27,10 @@
             @foreach ($branches as $b)<option value="{{ $b->id }}">{{ $b->displayName() }}</option>@endforeach
         </select>
         <span class="text-xs text-slate-500">F4: {{ __('scan') }} · F2: {{ __('search') }}</span>
+        <label class="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-sm">
+            <input type="checkbox" wire:model.live="quickSale" class="rounded border-slate-300">
+            {{ __('Quick sale on scan') }}
+        </label>
         @if ($lastSale)
             <div class="ms-auto flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800">
                 {{ __('Last invoice') }}: <span class="font-mono" dir="ltr">{{ $lastSale->invoice_number }}</span>
@@ -245,4 +265,59 @@
             </div>
         </div>
     </div>
+
+    @if ($showQuick)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" x-init="focusScan()" @keydown.escape.window="$wire.cancelQuick()">
+            <form wire:submit="completeQuick" class="card card-body w-full max-w-md space-y-3">
+                <h2 class="text-lg font-bold">{{ __('Quick sale') }}</h2>
+                <div>
+                    <label class="form-label">{{ __('Scan another item or fill in the customer') }}</label>
+                    <input x-ref="qscan" wire:model="scan" wire:keydown.enter.prevent="scanCode" class="form-input font-mono" dir="ltr" autocomplete="off" placeholder="▌▌▌▌▌">
+                </div>
+                <div class="max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-lg bg-slate-50 px-3 text-sm">
+                    @foreach ($cart as $key => $line)
+                        <div class="flex items-center justify-between gap-2 py-1.5" wire:key="q-{{ $key }}">
+                            <span class="min-w-0 flex-1 truncate">{{ $line['name'] }}</span>
+                            <span class="flex items-center gap-1">
+                                <button type="button" wire:click="decrement('{{ $key }}')" class="btn-secondary btn-sm">−</button>
+                                <span class="w-6 text-center">{{ $line['qty'] }}</span>
+                                <button type="button" wire:click="increment('{{ $key }}')" class="btn-secondary btn-sm">+</button>
+                            </span>
+                            <span class="w-24 text-end">{{ money($line['price'] * $line['qty']) }}</span>
+                            <button type="button" wire:click="remove('{{ $key }}')" class="text-rose-600" aria-label="{{ __('Remove') }}"><x-icon name="trash" class="size-4" /></button>
+                        </div>
+                    @endforeach
+                </div>
+                <div class="flex justify-between text-xl font-bold"><span>{{ __('Total') }}</span><span>{{ money($totals['total']) }}</span></div>
+                <div>
+                    <label class="form-label">{{ __('Customer name') }}</label>
+                    <input wire:model="quick.name" class="form-input" autocomplete="off">
+                    @error('quick.name') <p class="form-error">{{ $message }}</p> @enderror
+                </div>
+                <div>
+                    <label class="form-label">{{ __('Phone') }}</label>
+                    <input wire:model="quick.phone" class="form-input" dir="ltr" autocomplete="off">
+                    @error('quick.phone') <p class="form-error">{{ $message }}</p> @enderror
+                </div>
+                <div>
+                    <label class="form-label">{{ __('Payment method') }}</label>
+                    <select wire:model="quick.method" class="form-input">
+                        @foreach ($methods as $m)<option value="{{ $m->value }}">{{ $m->label() }}</option>@endforeach
+                    </select>
+                    @error('quick.method') <p class="form-error">{{ $message }}</p> @enderror
+                </div>
+                <div>
+                    <label class="form-label">{{ __('Notes') }}</label>
+                    <textarea wire:model="quick.notes" rows="2" class="form-input"></textarea>
+                </div>
+                @foreach ($errors->getMessages() as $field => $messages)
+                    @unless (str_starts_with($field, 'quick.'))<p class="form-error">{{ $messages[0] }}</p>@endunless
+                @endforeach
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" wire:click="cancelQuick" class="btn-secondary">{{ __('Cancel') }}</button>
+                    <button class="btn-success" wire:loading.attr="disabled" wire:target="completeQuick">{{ __('Complete sale') }}</button>
+                </div>
+            </form>
+        </div>
+    @endif
 </div>
