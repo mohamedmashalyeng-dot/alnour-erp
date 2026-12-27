@@ -1,5 +1,5 @@
 <div>
-    <x-page-header :title="__('Website requests')" :subtitle="__('Orders, eye-exam bookings and questions sent from the website. Call or message the customer, then update the status.')">
+    <x-page-header :title="__('Website requests')" :subtitle="__('Orders and questions sent from the website. Call or message the customer, mark it sent when done, or delete spam.')">
         <x-slot:actions>
             @if (\Illuminate\Support\Facades\Route::has('shop.home'))
                 <a href="{{ route('shop.home') }}" target="_blank" rel="noopener" class="btn-secondary"><x-icon name="eye" class="size-4" /> {{ __('View website') }}</a>

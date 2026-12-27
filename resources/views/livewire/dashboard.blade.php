@@ -31,7 +31,7 @@
                 </span>
                 <span class="flex-1">
                     <span class="block font-semibold text-ink-900">{{ trans_choice('{1} One new request from the website|[2,*] :count new requests from the website', $newRequests, ['count' => $newRequests]) }}</span>
-                    <span class="block text-sm text-slate-600">{{ __('Orders and eye-exam bookings waiting for a call.') }}</span>
+                    <span class="block text-sm text-slate-600">{{ __('Orders waiting for a call.') }}</span>
                 </span>
                 <x-icon name="{{ app()->getLocale() === 'ar' ? 'chevron-left' : 'chevron-right' }}" class="size-5 text-brand-700" />
             </a>
