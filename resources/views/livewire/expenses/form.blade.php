@@ -63,8 +63,7 @@
             @error('uploads.*') <p class="form-error">{{ $message }}</p> @enderror
         </div>
         <div class="flex justify-end gap-2 sm:col-span-2">
-            <button wire:click="save" class="btn-secondary" wire:loading.attr="disabled">{{ __('Save draft') }}</button>
-            <button wire:click="saveAndSubmit" class="btn-primary" wire:loading.attr="disabled">{{ __('Save & submit for approval') }}</button>
+            <button wire:click="save" class="btn-primary" wire:loading.attr="disabled" wire:target="save">{{ __('Save expense') }}</button>
         </div>
     </div>
 </div>

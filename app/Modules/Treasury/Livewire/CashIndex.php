@@ -95,7 +95,7 @@ class CashIndex extends Component
     public function saveMovement(TreasuryService $treasury): void
     {
         $data = $this->validate([
-            'movement.type' => ['required', Rule::in(['deposit', 'withdrawal', 'transfer'])],
+            'movement.type' => ['required', Rule::in(['deposit', 'withdrawal', 'transfer', 'collection'])],
             'movement.from' => ['nullable', 'string', 'regex:/^(cash|bank):\d+$/'],
             'movement.to' => ['nullable', 'string', 'regex:/^(cash|bank):\d+$/'],
             'movement.counter_account_id' => ['nullable', 'integer', 'exists:accounts,id'],
@@ -110,12 +110,31 @@ class CashIndex extends Component
 
         $treasury->recordMovement([
             'uuid' => $this->movementUuid, 'type' => $data['type'], 'branch_id' => (int) $branchId,
-            'from' => $from, 'to' => $to, 'counter_account_id' => $data['type'] === 'transfer' ? null : ($data['counter_account_id'] ?: null),
+            'from' => $from, 'to' => $to, 'counter_account_id' => in_array($data['type'], ['transfer', 'collection'], true) ? null : ($data['counter_account_id'] ?: null),
             'amount' => $this->money($data['amount'], 'movement.amount'), 'reference' => $data['reference'] ?: null, 'notes' => $data['notes'] ?: null,
         ]);
         $this->resetMovement();
         $this->showMovement = false;
         $this->dispatch('toast', message: __('Movement recorded.'));
+    }
+
+    /** Shortcut buttons: "Collect" (drawer → branch safe, whole drawer) and "Withdraw" (out of the drawer, owner's drawings). */
+    public function startMovement(string $type, int $branchId, TreasuryService $treasury, BranchAccess $access): void
+    {
+        abort_unless(in_array($type, ['collection', 'withdrawal'], true), 422);
+        $this->authorize('cash.manage');
+        $access->authorizeOperational($branchId);
+        $position = $treasury->drawerPosition($branchId);
+        $this->resetMovement();
+        $this->movement['type'] = $type;
+        $this->movement['from'] = 'cash:'.$position['drawer']->id;
+        if ($type === 'collection') {
+            $this->movement['to'] = 'cash:'.$position['safe']->id;
+            $this->movement['amount'] = $position['available'] > 0 ? Money::toDecimal($position['available']) : '';
+        } else {
+            $this->movement['counter_account_id'] = (string) ($treasury->drawingsAccountId() ?? '');
+        }
+        $this->showMovement = true;
     }
 
     private function resolve(?string $ref): CashRegister|BankAccount|null
@@ -169,10 +188,18 @@ class CashIndex extends Component
             $r->setAttribute('balance', $treasury->balance($r->account_id));
             $r->setAttribute('open', $r->shifts->first());
         }
+        $positions = [];
+        foreach ($access->allowedBranches() as $b) {
+            $positions[$b->id] = $treasury->drawerPosition($b->id);
+        }
         $closing = $this->closingShiftId ? CashShift::with('register')->find($this->closingShiftId) : null;
 
         return view('livewire.treasury.cash', [
             'registers' => $registers,
+            'positions' => $positions,
+            'safeTotal' => array_sum(array_map(fn ($p) => $p['safe_balance'], $positions)),
+            'drawerTotal' => array_sum(array_map(fn ($p) => $p['available'], $positions)),
+            'branchNames' => $access->allowedBranches()->keyBy('id'),
             'banks' => BankAccount::where('is_active', true)->get(),
             'closing' => $closing,
             'expected' => $closing ? $treasury->expectedCash($closing) : null,

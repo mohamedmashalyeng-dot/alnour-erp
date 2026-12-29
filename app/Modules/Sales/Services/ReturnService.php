@@ -146,7 +146,8 @@ class ReturnService
                 if (isset($dispositions[$item->id])) {
                     $item->disposition = ReturnDisposition::from($dispositions[$item->id]);
                 }
-                if ($item->disposition === ReturnDisposition::Restock) {
+                // Services and free-form lines (no stock) have nothing to put back on the shelf.
+                if ($item->disposition === ReturnDisposition::Restock && \App\Modules\Catalog\Models\Product::whereKey($item->product_id)->where('track_stock', true)->exists()) {
                     $saleItem = SaleItem::find($item->sale_item_id);
                     $this->inventory->move($locked->branch_id, $item->product_id, MovementType::SaleReturn, $item->quantity, [
                         'reference' => $item,

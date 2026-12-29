@@ -103,10 +103,8 @@ class WalletPaymentTest extends TestCase
     {
         $this->actingAsRole('branch-manager', [$this->branch]);
         $svc = app(ExpenseService::class);
-        $expense = $svc->submit($svc->save(['branch_id' => $this->branch->id, 'expense_category_id' => ExpenseCategory::where('code', 'POWER')->value('id'),
-            'expense_date' => today()->toDateString(), 'description' => 'Electricity bill', 'amount' => 25000, 'payment_source' => 'vodafone_cash']));
-        $this->actingAsSuperAdmin();
-        $svc->approve($expense);
+        $expense = $svc->save(['branch_id' => $this->branch->id, 'expense_category_id' => ExpenseCategory::where('code', 'POWER')->value('id'),
+            'expense_date' => today()->toDateString(), 'description' => 'Electricity bill', 'amount' => 25000, 'payment_source' => 'vodafone_cash']);
 
         $this->assertSame(-25000, $this->balanceOf('vodafone_cash.wallet'));
         $this->assertSame(__('Vodafone Cash'), $expense->refresh()->sourceLabel());

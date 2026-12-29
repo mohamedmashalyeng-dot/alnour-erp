@@ -46,10 +46,8 @@ class ReportsTest extends TestCase
             }
         }
         $svc = app(ExpenseService::class);
-        $e = $svc->submit($svc->save(['branch_id' => $this->a->id, 'expense_category_id' => ExpenseCategory::where('code', 'RENT')->value('id'),
-            'expense_date' => today()->toDateString(), 'description' => 'Rent', 'amount' => 50000, 'payment_source' => 'payable']));
-        $this->actingAsSuperAdmin();
-        $svc->approve($e);
+        $svc->save(['branch_id' => $this->a->id, 'expense_category_id' => ExpenseCategory::where('code', 'RENT')->value('id'),
+            'expense_date' => today()->toDateString(), 'description' => 'Rent', 'amount' => 50000, 'payment_source' => 'payable']);
     }
 
     private function reports(): FinancialReports

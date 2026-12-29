@@ -27,6 +27,7 @@ use App\Modules\Sales\Events\SaleCancelled;
 use App\Modules\Sales\Events\SaleCompleted;
 use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Models\SaleReturn;
+use App\Modules\Sales\Support\CustomItem;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -60,7 +61,7 @@ class SaleService
     /**
      * @param  array{uuid:string, branch_id:int, customer_id?:int|null, notes?:string|null, discount?:int,
      *               deliver_later?:bool, delivery_due_on?:string|null,
-     *               items: list<array{product_id:int, quantity:int, discount?:int}>,
+     *               items: list<array{product_id?:int, quantity:int, discount?:int, custom_name?:string, unit_price?:int}>,
      *               payments?: list<array{method:string, amount:int, reference?:string|null, tendered?:int|null, sale_return_id?:int|null}>}  $data
      * @param  array{offline?:bool, device_id?:int, unit_prices?:array<int,int>, sold_at?:\DateTimeInterface, allow_negative?:bool}  $context
      *                                                                                                                                         INTERNAL ONLY (set by the offline sync engine, never from user input): the price actually charged
@@ -90,10 +91,13 @@ class SaleService
                     if (! $product->is_active) {
                         throw ValidationException::withMessages(['items' => __('Product :sku is inactive.', ['sku' => $product->sku])]);
                     }
+                    $custom = ! empty($item['custom']);
                     $lines[] = [
                         'product_id' => $product->id,
+                        'custom_name' => $custom ? $item['custom_name'] : null,
                         'quantity' => $item['quantity'],
-                        'unit_price' => (int) ($context['unit_prices'][$product->id] ?? $product->selling_price),
+                        // A free line carries the price the cashier typed; every other line is priced from the catalogue.
+                        'unit_price' => $custom ? (int) $item['unit_price'] : (int) ($context['unit_prices'][$product->id] ?? $product->selling_price),
                         'discount' => $item['discount'] ?? 0,
                         'tax_rate_bp' => $this->tax->rateFor($product),
                     ];
@@ -175,7 +179,7 @@ class SaleService
                     $product = $products[$l['product_id']];
                     $item = $sale->items()->create([
                         'product_id' => $product->id,
-                        'product_name' => $product->name,
+                        'product_name' => $l['custom_name'] ?? $product->name,
                         'sku' => $product->sku,
                         'quantity' => $l['quantity'],
                         'unit_price' => $l['unit_price'],
@@ -258,11 +262,13 @@ class SaleService
             $subtotal = 0;
             foreach ($data['items'] as $item) {
                 $p = $products[$item['product_id']];
-                $lineTotal = $item['quantity'] * $p->selling_price;
+                $custom = ! empty($item['custom']);
+                $price = $custom ? (int) $item['unit_price'] : $p->selling_price;
+                $lineTotal = $item['quantity'] * $price;
                 $subtotal += $lineTotal;
                 $sale->items()->create([
-                    'product_id' => $p->id, 'product_name' => $p->name, 'sku' => $p->sku, 'quantity' => $item['quantity'],
-                    'unit_price' => $p->selling_price, 'discount_amount' => $item['discount'] ?? 0, 'line_total' => $lineTotal, 'unit_cost' => $p->cost_price,
+                    'product_id' => $p->id, 'product_name' => $custom ? $item['custom_name'] : $p->name, 'sku' => $p->sku, 'quantity' => $item['quantity'],
+                    'unit_price' => $price, 'discount_amount' => $item['discount'] ?? 0, 'line_total' => $lineTotal, 'unit_cost' => $p->cost_price,
                 ]);
             }
             $sale->subtotal = $subtotal;
@@ -485,16 +491,21 @@ class SaleService
 
     private function validate(array $data, bool $draft = false): array
     {
-        return Validator::make($data, [
+        $data['items'] = $this->normalizeCustomItems($data['items'] ?? []);
+
+        $valid = Validator::make($data, [
             'uuid' => ['required', 'uuid'],
             'branch_id' => ['required', 'integer'],
             'customer_id' => ['nullable', 'integer'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'discount' => ['nullable', 'integer', 'min:0'],
             'items' => ['required', 'array', 'min:1', 'max:200'],
-            'items.*.product_id' => ['required', 'integer', 'distinct', 'exists:products,id'],
+            'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:10000'],
             'items.*.discount' => ['nullable', 'integer', 'min:0'],
+            'items.*.custom' => ['nullable', 'boolean'],
+            'items.*.custom_name' => ['nullable', 'string', 'max:150'],
+            'items.*.unit_price' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
             'payments' => [$draft ? 'nullable' : 'present', 'array', 'max:10'],
             'payments.*.method' => ['required', Rule::in(PaymentMethod::values())],
             'payments.*.amount' => ['required', 'integer', 'min:1'],
@@ -506,5 +517,41 @@ class SaleService
             'deliver_later' => ['nullable', 'boolean'],
             'delivery_due_on' => ['nullable', 'date_format:Y-m-d'],
         ])->validate();
+
+        // A catalogue product may appear once per invoice; free lines are the exception (each one is its own line).
+        $ids = array_column(array_filter($valid['items'], fn ($i) => empty($i['custom'])), 'product_id');
+        if (count($ids) !== count(array_unique($ids))) {
+            throw ValidationException::withMessages(['items' => __('A product can only be added once per invoice.')]);
+        }
+        if ($ids && Product::whereIn('id', $ids)->where('sku', CustomItem::SKU)->exists()) {
+            throw ValidationException::withMessages(['items' => __('Enter a description for the free item.')]);
+        }
+
+        return $valid;
+    }
+
+    /**
+     * Free lines arrive as {custom_name, unit_price, quantity} without a product: they are attached to the
+     * hidden custom-item product here. That product can never be sold as a plain catalogue line.
+     */
+    private function normalizeCustomItems(array $items): array
+    {
+        $customId = null;
+        foreach ($items as $i => $item) {
+            $name = trim((string) ($item['custom_name'] ?? ''));
+            if ($name === '') {
+                unset($items[$i]['custom_name'], $items[$i]['unit_price'], $items[$i]['custom']);
+
+                continue;
+            }
+            if (! isset($item['unit_price']) || ! is_int($item['unit_price']) || $item['unit_price'] <= 0) {
+                throw ValidationException::withMessages(['items' => __('Enter a price for the free item.')]);
+            }
+            $items[$i]['product_id'] = $customId ??= CustomItem::product()->id;
+            $items[$i]['custom_name'] = $name;
+            $items[$i]['custom'] = true;
+        }
+
+        return $items;
     }
 }

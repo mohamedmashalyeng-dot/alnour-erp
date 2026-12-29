@@ -33,6 +33,25 @@
         <label class="form-label">{{ __('Scan the glasses barcode') }}</label>
         <input x-ref="scan" wire:model="scan" wire:keydown.enter.prevent="scanCode" class="form-input font-mono text-2xl" dir="ltr" autocomplete="off" placeholder="▌▌▌▌▌">
         @error('scan') <p class="form-error mt-1 text-base">{{ $message }}</p> @enderror
+        <div class="mt-3">
+            <button type="button" wire:click="$toggle('showCustom')" class="btn-secondary btn-sm">+ {{ __('Free item') }}</button>
+            <span class="text-xs text-slate-500">{{ __('lenses, maintenance or anything else') }}</span>
+        </div>
+        @if ($showCustom)
+            <form wire:submit="addCustomItem" class="mt-3 grid gap-3 rounded-lg border border-brand-200 bg-brand-50/40 p-3 sm:grid-cols-[1fr_9rem_auto] sm:items-end">
+                <div>
+                    <label class="form-label">{{ __('Description') }}</label>
+                    <input wire:model="custom.name" class="form-input" maxlength="150" autocomplete="off" autofocus placeholder="{{ __('e.g. extra lenses, maintenance') }}">
+                    @error('custom.name') <p class="form-error">{{ $message }}</p> @enderror
+                </div>
+                <div>
+                    <label class="form-label">{{ __('Price') }}</label>
+                    <input wire:model="custom.price" inputmode="decimal" class="form-input" dir="ltr" autocomplete="off" placeholder="0.00">
+                    @error('custom.price') <p class="form-error">{{ $message }}</p> @enderror
+                </div>
+                <button class="btn-primary">{{ __('Add to invoice') }}</button>
+            </form>
+        @endif
     </div>
 
     {{-- Just sold --}}
@@ -58,6 +77,7 @@
                     <div class="flex items-center gap-3 px-4 py-3" wire:key="q-{{ $key }}">
                         <div class="min-w-0 flex-1">
                             <div class="truncate font-medium">{{ $line['name'] }}</div>
+                            @if (! empty($line['custom']))<div class="text-xs text-brand-700">{{ __('Free item') }}</div>@endif
                             <div class="font-mono text-xs text-slate-500" dir="ltr">{{ $line['sku'] }}
                                 @if ($line['track'] && isset($stock[$line['product_id']]) && $stock[$line['product_id']]->available() < $line['qty'])
                                     <span class="text-rose-600">· {{ __('Only :n available', ['n' => $stock[$line['product_id']]->available()]) }}</span>
@@ -98,6 +118,7 @@
             </div>
             @if ($existingCustomer)
                 <p class="text-sm text-emerald-700">{{ __('Existing customer') }}: {{ $existingCustomer->name }}</p>
+                @include('livewire.sales.partials.customer-panel')
             @endif
 
             <div>

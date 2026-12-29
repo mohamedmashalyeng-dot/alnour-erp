@@ -21,7 +21,9 @@ class Features
         'warranties' => ['optical.warranties', 'optical.warranties.*'],
         'loyalty' => ['optical.loyalty', 'optical.loyalty.*'],
         'ai_insights' => ['reports.insights'],
-        'finance' => ['accounting.*', 'cash.*', 'bank.*', 'payroll.*'],
+        'finance' => ['accounting.*', 'bank.*', 'payroll.*'],
+        // Drawers, branch safes, collection and withdrawal: needed from the first phase, so not part of finance.
+        'cash' => ['cash.*'],
         // Branch expenses (rent, electricity, in-store...) can be used without the rest of finance.
         'expenses' => ['expenses.*', 'attachments.show'],
         'hr' => ['hr.*'],

@@ -37,11 +37,14 @@
                     <input x-ref="scan" wire:model="scan" class="form-input font-mono text-lg" dir="ltr" autocomplete="off" placeholder="▌▌▌▌▌">
                     @error('scan') <p class="form-error">{{ $message }}</p> @enderror
                 </form>
-                <div class="relative">
+                <div class="relative" x-data="{ open: true }" @click.outside="open = false">
                     <label class="form-label">{{ __('Search product') }}</label>
-                    <input x-ref="search" wire:model.live.debounce.200ms="search" class="form-input" autocomplete="off" placeholder="{{ __('Name, SKU, barcode or model') }}">
+                    <div class="flex gap-2">
+                        <input x-ref="search" wire:model.live.debounce.200ms="search" @focus="open = true" @input="open = true" class="form-input" autocomplete="off" placeholder="{{ __('Name, SKU, barcode or model') }}">
+                        <button type="button" wire:click="$toggle('showCustom')" class="btn-secondary px-3 text-lg font-bold leading-none" title="{{ __('Add a free item (any description and price)') }}" aria-label="{{ __('Add a free item (any description and price)') }}">+</button>
+                    </div>
                     @if ($results->isNotEmpty())
-                        <div class="absolute z-20 mt-1 max-h-80 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
+                        <div x-show="open" class="absolute z-20 mt-1 max-h-80 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
                             @foreach ($results as $p)
                                 <button type="button" wire:click="addProduct({{ $p->id }})" class="flex w-full items-center justify-between gap-2 px-3 py-2 text-start text-sm hover:bg-brand-50">
                                     <span><span class="font-medium">{{ $p->displayName() }}</span> <span class="font-mono text-xs text-slate-500" dir="ltr">{{ $p->sku }}</span></span>
@@ -56,6 +59,26 @@
                 </div>
             </div>
 
+            @if ($showCustom)
+                <form wire:submit="addCustomItem" class="card card-body grid gap-3 border-brand-200 bg-brand-50/40 sm:grid-cols-[1fr_9rem_auto] sm:items-end">
+                    <div class="sm:col-span-3 text-sm font-semibold">{{ __('Free item') }} <span class="font-normal text-slate-500">— {{ __('lenses, maintenance or anything else') }}</span></div>
+                    <div>
+                        <label class="form-label">{{ __('Description') }}</label>
+                        <input wire:model="custom.name" class="form-input" maxlength="150" autocomplete="off" autofocus placeholder="{{ __('e.g. extra lenses, maintenance') }}">
+                        @error('custom.name') <p class="form-error">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label class="form-label">{{ __('Price') }}</label>
+                        <input wire:model="custom.price" inputmode="decimal" class="form-input" dir="ltr" autocomplete="off" placeholder="0.00">
+                        @error('custom.price') <p class="form-error">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="flex gap-2">
+                        <button class="btn-primary">{{ __('Add to invoice') }}</button>
+                        <button type="button" wire:click="$set('showCustom', false)" class="btn-secondary">{{ __('Cancel') }}</button>
+                    </div>
+                </form>
+            @endif
+
             <div class="card">
                 <div class="table-wrap">
                     <table class="table">
@@ -65,6 +88,7 @@
                             <tr wire:key="cart-{{ $key }}">
                                 <td>
                                     <div class="font-medium">{{ $line['name'] }}</div>
+                                    @if (! empty($line['custom']))<div class="text-xs text-brand-700">{{ __('Free item') }}</div>@endif
                                     <div class="font-mono text-xs text-slate-500" dir="ltr">{{ $line['sku'] }}
                                         @if ($line['track'] && isset($stock[$line['product_id']]) && $stock[$line['product_id']]->available() < $line['qty'])
                                             <span class="text-rose-600">· {{ __('Only :n available', ['n' => $stock[$line['product_id']]->available()]) }}</span>
@@ -136,11 +160,12 @@
                         </select>
                     @endif
                     @error('prescription_id') <p class="form-error">{{ $message }}</p> @enderror
+                    @include('livewire.sales.partials.customer-panel')
                 @else
-                    <div class="relative">
-                        <input wire:model.live.debounce.300ms="customerSearch" class="form-input" placeholder="{{ __('Walk-in customer — search by name or phone') }}">
+                    <div class="relative" x-data="{ open: true }" @click.outside="open = false">
+                        <input wire:model.live.debounce.300ms="customerSearch" @focus="open = true" @input="open = true" class="form-input" placeholder="{{ __('Walk-in customer — search by name or phone') }}">
                         @if ($customers->isNotEmpty())
-                            <div class="absolute z-20 mt-1 w-full rounded-lg border border-slate-200 bg-white shadow-lg">
+                            <div x-show="open" class="absolute z-20 mt-1 w-full rounded-lg border border-slate-200 bg-white shadow-lg">
                                 @foreach ($customers as $c)
                                     <button type="button" wire:click="selectCustomer({{ $c->id }})" class="flex w-full justify-between px-3 py-2 text-start text-sm hover:bg-brand-50"><span>{{ $c->name }}</span><span dir="ltr" class="text-slate-500">{{ $c->phone }}</span></button>
                                 @endforeach
@@ -152,8 +177,12 @@
                     <form wire:submit="createCustomer" class="grid grid-cols-2 gap-2">
                         <input wire:model="newCustomer.name" class="form-input" placeholder="{{ __('Name') }}">
                         <input wire:model="newCustomer.phone" class="form-input" placeholder="{{ __('Phone') }}" dir="ltr">
+                        <input wire:model="newCustomer.email" class="form-input" placeholder="{{ __('Email') }} ({{ __('optional') }})" dir="ltr" type="email">
+                        <input wire:model="newCustomer.address" class="form-input" placeholder="{{ __('Address') }} ({{ __('optional') }})">
                         @error('newCustomer.name') <p class="form-error col-span-2">{{ $message }}</p> @enderror
                         @error('newCustomer.phone') <p class="form-error col-span-2">{{ $message }}</p> @enderror
+                        @error('newCustomer.email') <p class="form-error col-span-2">{{ $message }}</p> @enderror
+                        @error('newCustomer.address') <p class="form-error col-span-2">{{ $message }}</p> @enderror
                         <button class="btn-primary btn-sm col-span-2">{{ __('Save customer') }}</button>
                     </form>
                 @endif

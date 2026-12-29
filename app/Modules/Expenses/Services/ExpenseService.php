@@ -22,8 +22,11 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Expense workflow: draft → submitted → approved (posted to the ledger) | rejected.
- * An approver cannot approve their own expense (segregation of duties), except the super admin.
+ * Expenses are posted to the ledger the moment they are saved: there is no approval step any more. A mistake is
+ * corrected with void(), which reverses the journal entry and keeps the record (status 'voided').
+ *
+ * submit() / approve() / reject() remain only for expenses that were already waiting for approval before the
+ * workflow was removed. An approver cannot approve their own expense (segregation of duties), except the super admin.
  */
 class ExpenseService
 {
@@ -90,12 +93,41 @@ class ExpenseService
                 'bank_account_id' => $data['payment_source'] === 'bank' ? $data['bank_account_id'] : null,
                 'reference' => $data['reference'] ?? null,
             ]);
-            $expense->status = 'draft';
+            // No approval step: the expense is final and posted to the ledger right away.
+            $expense->status = 'approved';
             $expense->rejection_reason = null;
+            $expense->approved_by = auth()->id();
+            $expense->approved_at = now();
             $expense->save();
+            $this->post($expense);
             $this->audit->log($expense->wasRecentlyCreated ? 'expense.created' : 'expense.updated', $expense, [], ['total' => $expense->total], $expense->branch_id);
 
             return $expense;
+        });
+    }
+
+    /** Cancel a posted expense: the journal entry is reversed (cash goes back to the register) and the record is kept. */
+    public function void(Expense $expense, string $reason): Expense
+    {
+        Gate::authorize('expenses.approve');
+        $reason = trim($reason);
+        if ($reason === '' || mb_strlen($reason) > 255) {
+            throw ValidationException::withMessages(['void_reason' => __('A reason is required (max 255 characters).')]);
+        }
+
+        return DB::transaction(function () use ($expense, $reason) {
+            $locked = Expense::lockForUpdate()->findOrFail($expense->id);
+            $this->branches->authorizeOperational($locked->branch_id);
+            if ($locked->status !== 'approved') {
+                throw ValidationException::withMessages(['status' => __('Only posted expenses can be voided.')]);
+            }
+            $this->ledger->reverseSource($locked, 'expense', $reason);
+            $locked->status = 'voided';
+            $locked->rejection_reason = $reason;
+            $locked->save();
+            $this->audit->log('expense.voided', $locked, ['status' => 'approved'], ['status' => 'voided', 'reason' => $reason, 'total' => $locked->total], $locked->branch_id);
+
+            return $locked;
         });
     }
 

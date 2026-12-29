@@ -19,6 +19,8 @@ use App\Modules\Treasury\Models\BankReconciliation;
 use App\Modules\Treasury\Models\CashRegister;
 use App\Modules\Treasury\Models\CashShift;
 use App\Modules\Treasury\Models\TreasuryMovement;
+use App\Modules\Expenses\Models\Expense;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -44,14 +46,25 @@ class TreasuryService
     /** Default register of a branch (created on first use with its own GL account under 1110). */
     public function defaultRegister(int $branchId): CashRegister
     {
-        $register = CashRegister::where('branch_id', $branchId)->where('is_default', true)->first();
+        $register = CashRegister::where('branch_id', $branchId)->where('is_default', true)->where('kind', CashRegister::DRAWER)->first();
 
         return $register ?? $this->createRegister(Branch::findOrFail($branchId), __('Main register'), true);
     }
 
-    public function createRegister(Branch $branch, string $name, bool $default = false): CashRegister
+    /**
+     * The branch safe: where the drawer's cash goes when it is collected. The main safe is the sum of the branch safes.
+     * Created on first use with its own GL account under 1110.
+     */
+    public function branchSafe(int $branchId): CashRegister
     {
-        return DB::transaction(function () use ($branch, $name, $default) {
+        $safe = CashRegister::where('branch_id', $branchId)->where('kind', CashRegister::SAFE)->orderBy('id')->first();
+
+        return $safe ?? $this->createRegister(Branch::findOrFail($branchId), __('Branch safe'), false, CashRegister::SAFE);
+    }
+
+    public function createRegister(Branch $branch, string $name, bool $default = false, string $kind = CashRegister::DRAWER): CashRegister
+    {
+        return DB::transaction(function () use ($branch, $name, $default, $kind) {
             $parent = Account::where('code', '1110')->firstOrFail();
             $seq = Account::where('parent_id', $parent->id)->count() + 1;
             do {
@@ -62,7 +75,7 @@ class TreasuryService
             $account->is_system = true;
             $account->save();
 
-            return CashRegister::create(['branch_id' => $branch->id, 'name' => $name, 'account_id' => $account->id, 'is_default' => $default, 'is_active' => true]);
+            return CashRegister::create(['branch_id' => $branch->id, 'name' => $name, 'kind' => $kind, 'account_id' => $account->id, 'is_default' => $default, 'is_active' => true]);
         });
     }
 
@@ -295,7 +308,8 @@ class TreasuryService
             throw ValidationException::withMessages(['amount' => __('Amount must be greater than zero.')]);
         }
         $type = $data['type'];
-        if ($type === 'transfer' && (! $from || ! $to || ($from::class === $to::class && $from->id === $to->id))) {
+        // A collection is a transfer from a drawer into the branch safe.
+        if (in_array($type, ['transfer', 'collection'], true) && (! $from || ! $to || ($from::class === $to::class && $from->id === $to->id))) {
             throw ValidationException::withMessages(['to' => __('Choose two different cash or bank accounts.')]);
         }
         if (in_array($type, ['deposit', 'withdrawal'], true)) {
@@ -343,6 +357,76 @@ class TreasuryService
 
             return $movement;
         });
+    }
+
+    // ---------------------------------------------------------------- drawer, collection and withdrawal
+
+    /** Equity account that receives money the owner takes out. */
+    public function drawingsAccountId(): ?int
+    {
+        return Account::where('code', '3300')->value('id');
+    }
+
+    /**
+     * Where the cash of a branch stands on a day. The drawer is never reset: if nothing was collected, the day
+     * starts with what was left in the drawer the day before.
+     *
+     * @return array{drawer:CashRegister, safe:CashRegister, date:string, opening:int, received:int, expenses:int, collected:int, withdrawn:int, other:int, available:int, safe_balance:int}
+     */
+    public function drawerPosition(int $branchId, ?string $date = null): array
+    {
+        $date ??= today()->toDateString();
+        $drawer = $this->defaultRegister($branchId);
+        $safe = $this->branchSafe($branchId);
+
+        $row = JournalLine::query()->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
+            ->where('journal_lines.account_id', $drawer->account_id)->whereIn('journal_entries.status', ['posted', 'reversed'])
+            ->whereDate('journal_entries.entry_date', $date)
+            ->selectRaw('COALESCE(SUM(journal_lines.debit),0) as d, COALESCE(SUM(journal_lines.credit),0) as c')->first();
+        $moved = fn (string $type) => (int) TreasuryMovement::where('type', $type)->whereDate('movement_date', $date)
+            ->where('from_type', $drawer->getMorphClass())->where('from_id', $drawer->id)->sum('amount');
+        $expenses = (int) Expense::where('cash_register_id', $drawer->id)->where('status', 'approved')->whereDate('expense_date', $date)->sum('total');
+        $collected = $moved('collection');
+        $withdrawn = $moved('withdrawal');
+        $credits = (int) $row->c;
+
+        return [
+            'drawer' => $drawer, 'safe' => $safe, 'date' => $date,
+            'opening' => $this->balance($drawer->account_id, Carbon::parse($date)->subDay()->toDateString()),
+            'received' => (int) $row->d,
+            'expenses' => $expenses, 'collected' => $collected, 'withdrawn' => $withdrawn,
+            'other' => max(0, $credits - $expenses - $collected - $withdrawn),   // refunds and other payments out of the drawer
+            'available' => $this->balance($drawer->account_id, $date),
+            'safe_balance' => $this->balance($safe->account_id),
+        ];
+    }
+
+    /** Collection (تحصيل): the drawer's cash moves into the branch safe. Everything in the drawer unless an amount is given. */
+    public function collect(int $branchId, ?int $amount = null, ?string $notes = null, ?string $uuid = null): TreasuryMovement
+    {
+        Gate::authorize('cash.manage');
+        $this->branches->authorizeOperational($branchId);
+        $drawer = $this->defaultRegister($branchId);
+        $amount ??= $this->balance($drawer->account_id);
+        if ($amount <= 0) {
+            throw ValidationException::withMessages(['amount' => __('There is no cash in the drawer to collect.')]);
+        }
+
+        return $this->recordMovement([
+            'type' => 'collection', 'branch_id' => $branchId, 'amount' => $amount, 'from' => $drawer, 'to' => $this->branchSafe($branchId),
+            'notes' => $notes, 'uuid' => $uuid,
+        ]);
+    }
+
+    /** Withdrawal (سحب): cash leaves a drawer or safe, booked to the chosen account (owner's drawings by default). */
+    public function withdraw(CashRegister $from, int $amount, ?int $counterAccountId = null, ?string $notes = null, ?string $uuid = null): TreasuryMovement
+    {
+        Gate::authorize('cash.manage');
+
+        return $this->recordMovement([
+            'type' => 'withdrawal', 'branch_id' => $from->branch_id, 'amount' => $amount, 'from' => $from,
+            'counter_account_id' => $counterAccountId ?: $this->drawingsAccountId(), 'notes' => $notes, 'uuid' => $uuid,
+        ]);
     }
 
     // ---------------------------------------------------------------- bank reconciliation

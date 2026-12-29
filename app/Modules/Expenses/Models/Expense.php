@@ -28,15 +28,19 @@ class Expense extends Model
 
     protected static function booted(): void
     {
-        // Approved expenses are posted to the ledger and frozen.
+        // Posted expenses are frozen; the only change allowed is voiding them (status + reason).
         static::updating(function (Expense $e) {
-            if ($e->getOriginal('status') === 'approved') {
+            if ($e->getOriginal('status') === 'approved'
+                && ($e->status !== 'voided' || array_diff(array_keys($e->getDirty()), ['status', 'rejection_reason', 'updated_at']) !== [])) {
                 throw new LogicException('Approved expenses cannot be modified.');
+            }
+            if ($e->getOriginal('status') === 'voided') {
+                throw new LogicException('Voided expenses cannot be modified.');
             }
         });
         static::deleting(function (Expense $e) {
-            if ($e->status === 'approved') {
-                throw new LogicException('Approved expenses cannot be deleted.');
+            if (in_array($e->status, ['approved', 'voided'], true)) {
+                throw new LogicException('Posted expenses cannot be deleted.');
             }
         });
     }

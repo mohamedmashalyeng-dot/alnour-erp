@@ -45,6 +45,7 @@ class ChartOfAccountsSeeder extends Seeder
         ['3000', 'حقوق الملكية', 'Equity', 'equity', false, null],
         ['3100', 'رأس المال', "Owner's capital", 'equity', true, '3000'],
         ['3200', 'الأرباح المبقاة', 'Retained earnings', 'equity', true, '3000'],
+        ['3300', 'مسحوبات المالك', "Owner's drawings", 'equity', true, '3000'],
         ['3400', 'أرصدة افتتاحية', 'Opening balance equity', 'equity', true, '3000'],
         ['4000', 'الإيرادات', 'Revenue', 'revenue', false, null],
         ['4100', 'إيرادات المبيعات', 'Sales revenue', 'revenue', false, '4000'],

@@ -52,7 +52,7 @@ class AccountingPagesTest extends TestCase
             route('accounting.balance-sheet'), route('accounting.cash-flow'), route('accounting.vat'),
             route('accounting.aging'), route('accounting.aging', ['type' => 'payables']), route('accounting.revenue', ['group' => 'month']),
             route('cash.index'), route('bank.index'), route('bank.reconcile', $bank),
-            route('expenses.index'), route('expenses.create'), route('expenses.show', $expense), route('expenses.edit', $expense),
+            route('expenses.index'), route('expenses.create'), route('expenses.show', $expense),
             route('payroll.index'), route('payroll.employees'), route('payroll.show', $run), route('pos'), route('settings.index'),
         ];
         foreach ($pages as $url) {

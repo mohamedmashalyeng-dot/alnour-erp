@@ -11,11 +11,11 @@
                     <input wire:model="scan" class="form-input font-mono" dir="ltr" placeholder="{{ __('Scan and press Enter') }}">
                     @error('scan') <p class="form-error">{{ $message }}</p> @enderror
                 </form>
-                <div class="relative">
+                <div class="relative" x-data="{ open: true }" @click.outside="open = false">
                     <label class="form-label">{{ __('Search product') }}</label>
-                    <input wire:model.live.debounce.250ms="productSearch" class="form-input" placeholder="{{ __('Search by name, SKU or barcode') }}">
+                    <input wire:model.live.debounce.250ms="productSearch" @focus="open = true" @input="open = true" class="form-input" placeholder="{{ __('Search by name, SKU or barcode') }}">
                     @if ($results->isNotEmpty())
-                        <div class="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
+                        <div x-show="open" class="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
                             @foreach ($results as $p)
                                 <button type="button" wire:click="addProduct({{ $p->id }})" class="flex w-full items-center justify-between px-3 py-2 text-start text-sm hover:bg-brand-50">
                                     <span>{{ $p->displayName() }}</span><span class="font-mono text-xs text-slate-500" dir="ltr">{{ $p->sku }}</span>

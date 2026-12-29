@@ -168,7 +168,7 @@ app/Modules/
                LedgerService (only writer of entries), AccountingPoster (event → entry), PeriodService,
                FinancialReports, AccountResolver; chart of accounts, journal, periods and all report screens
   Treasury/    CashRegister, CashShift, BankAccount, TreasuryMovement, BankReconciliation, TreasuryService
-  Expenses/    ExpenseCategory, Expense, ExpenseService (draft → submitted → approved/rejected), private attachments
+  Expenses/    ExpenseCategory, Expense, ExpenseService (posted on save; void = reversal), private attachments
   Payroll/     Employee, EmployeeAdvance, PayrollRun, PayrollItem, PayrollService
 ```
 
@@ -190,7 +190,7 @@ app/Modules/
 | Purchase received | Dr Inventory + Dr VAT input / Cr AP |
 | Opening stock / manual receipt / adjustment ± | Inventory ↔ opening equity / goods-received-not-invoiced / shrinkage / count gains |
 | Transfer received | Inventory moves between branch dimensions through inter-branch clearing |
-| Expense approved | Dr expense category account + Dr VAT input / Cr cash, bank, InstaPay / Vodafone Cash wallet or accrued expenses |
+| Expense saved (no approval step) | Dr expense category account + Dr VAT input / Cr cash, bank, InstaPay / Vodafone Cash wallet or accrued expenses; voiding reverses the entry |
 | Payroll approved / paid | Dr salaries (base − deductions) + bonuses / Cr salaries payable + advances; then Dr salaries payable / Cr cash or bank |
 | Employee advance | Dr employee advances / Cr cash or bank |
 | Cash deposit / withdrawal / transfer | To-account / from-account (or the chosen counter account) |
@@ -289,3 +289,13 @@ Every list, statement and report screen has an **Export** button (`<x-export-men
 * **Safety:** the permission is re-checked on every export (mount() only runs once), the format is whitelisted, 20 exports/minute per user, 50,000 rows maximum, and each export writes an `export.downloaded` audit entry. Lists export the columns the screen shows; the prescription list never includes medical values, the HR directory never includes salary or national ID, and the audit export leaves out old/new values.
 * **Not covered on purpose:** dashboards and charts, the POS, single-record forms and detail pages other than customer / supplier (their invoices, orders and statements). The report center keeps its own exporter (`ReportExporter`).
 * **Tests:** `TableExportTest` (file contents, formula safety, permissions) and `ExportAllScreensTest`, which downloads all three formats from every screen with real data and fails if a screen gets the trait but is not in its list.
+
+---
+
+## Free invoice lines, expenses without approval, drawers and safes
+
+* **Free line (the "+" next to the product search, POS and Quick sale).** The cashier types a description and a price (extra lenses, maintenance, ...). Invoice lines must point at a product, so every free line points at one hidden non-stock service product (`App\Modules\Sales\Support\CustomItem`, SKU `CUSTOM-ITEM`, created on first use, excluded from scan and search). `SaleService` is the only place that accepts a typed price, and only for that product: items arrive as `{custom_name, unit_price, quantity}`, a client-supplied `unit_price` on a catalogue line is ignored, and the hidden product cannot be sold as a plain line. The typed text is stored in `sale_items.product_name`, so invoices, receipts and returns show it. No stock moves, cost is 0, tax uses the default rate. Returns never restock a product that does not track stock.
+* **Customer file on the sale screen.** `WithCustomerPanel` / `LoadsCustomerPanel` (Sales/Livewire/Concerns) feed `sales/partials/customer-panel`: data, balance, last invoices, every prescription of the customer (gated by `prescriptions.view`) and the old-sheet history (`archive.view`). With `prescriptions.manage` a new eye exam can be recorded in place; it goes through `PrescriptionService::create` and is linked to the invoice. Product and customer dropdowns close on an outside click (`@click.outside`).
+* **Expenses have no approval step.** `ExpenseService::save()` stores the expense as `approved` and posts the journal entry in the same transaction. A mistake is corrected with `void()` (permission `expenses.approve`, reason required): the entry is reversed through `LedgerService::reverseSource`, the status becomes `voided` and the record stays. `submit/approve/reject` remain only for expenses that were waiting for approval before the change. The Expenses page sits under Invoices in the menu; the dashboard has a quick "Add expense" form (today, current branch, paid from the drawer, InstaPay or Vodafone Cash).
+* **Drawers, branch safes and the main safe.** `cash_registers.kind` is `drawer` (where sales are paid, `TreasuryService::defaultRegister`) or `safe` (`branchSafe`, one per branch, created on first use). The main safe is the sum of the branch safes. Balances are always read from the ledger, so the drawer is never reset: if nothing is collected, the next day starts with what is left (`drawerPosition()` = brought forward + received − expenses − collected − withdrawn − other). *Collection* (`collect()`, movement type `collection`) moves the drawer into the branch safe; *withdrawal* (`withdraw()`) takes cash out against the owner's drawings account (3300, added by migration `2026_12_29_000100`). Both need `cash.manage` and are immutable treasury movements. The dashboard shows the available cash per branch; the Cash page has the Collect / Withdraw shortcuts.
+* **Feature switch `cash`.** `cash.*` routes are their own feature (no longer part of `finance`), so drawers, safes and collection work while accounting, banks and payroll stay switched off.

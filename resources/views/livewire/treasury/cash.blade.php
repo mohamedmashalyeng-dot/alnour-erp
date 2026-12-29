@@ -10,6 +10,51 @@
         @error($f) <div class="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{{ $message }}</div> @enderror
     @endforeach
 
+    {{-- Main safe = the three branch safes; each branch drawer carries its cash over until it is collected --}}
+    <div class="card mb-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+            <div>
+                <div class="font-semibold">{{ __('Main safe and branch drawers') }}</div>
+                <p class="text-xs text-slate-500">{{ __('Cash left in a drawer stays there for the next day until it is collected into the branch safe.') }}</p>
+            </div>
+            @canany(['cash.view', 'cash.manage'])
+                <div class="flex gap-6 text-sm">
+                    <div><div class="text-xs text-slate-500">{{ __('In the drawers') }}</div><div class="text-lg font-bold">{{ money($drawerTotal) }}</div></div>
+                    <div><div class="text-xs text-slate-500">{{ __('Main safe') }}</div><div class="text-lg font-bold text-emerald-700">{{ money($safeTotal) }}</div></div>
+                </div>
+            @endcanany
+        </div>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr>
+                    <th>{{ __('Branch') }}</th><th class="text-end">{{ __('Brought forward') }}</th><th class="text-end">{{ __('Received today') }}</th>
+                    <th class="text-end">{{ __('Expenses') }}</th><th class="text-end">{{ __('Collected') }}</th><th class="text-end">{{ __('Withdrawn') }}</th>
+                    <th class="text-end">{{ __('Available in drawer') }}</th>@canany(['cash.view', 'cash.manage'])<th class="text-end">{{ __('Branch safe') }}</th>@endcanany<th></th>
+                </tr></thead>
+                <tbody class="divide-y divide-slate-100">
+                @foreach ($positions as $branchId => $p)
+                    <tr wire:key="pos-{{ $branchId }}">
+                        <td class="font-medium">{{ $branchNames[$branchId]->displayName() }}</td>
+                        <td class="text-end">{{ money($p['opening']) }}</td>
+                        <td class="text-end text-emerald-700">{{ money($p['received']) }}</td>
+                        <td class="text-end text-rose-700">{{ money($p['expenses']) }}</td>
+                        <td class="text-end">{{ money($p['collected']) }}</td>
+                        <td class="text-end">{{ money($p['withdrawn']) }}</td>
+                        <td class="text-end text-base font-bold">{{ money($p['available']) }}</td>
+                        @canany(['cash.view', 'cash.manage'])<td class="text-end font-semibold text-emerald-700">{{ money($p['safe_balance']) }}</td>@endcanany
+                        <td class="whitespace-nowrap text-end">
+                            @can('cash.manage')
+                                <button wire:click="startMovement('collection', {{ $branchId }})" class="btn-primary btn-sm" @disabled($p['available'] <= 0)>{{ __('Collect') }}</button>
+                                <button wire:click="startMovement('withdrawal', {{ $branchId }})" class="btn-secondary btn-sm">{{ __('Withdraw') }}</button>
+                            @endcan
+                        </td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+
     @if ($myShift)
         <div class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
             {{ __('Your shift is open on :register since :time.', ['register' => $myShift->register->name, 'time' => $myShift->opened_at->format('H:i')]) }}
@@ -23,11 +68,13 @@
             @forelse ($registers as $r)
                 <tr wire:key="reg-{{ $r->id }}">
                     <td>{{ $r->branch->code }}</td>
-                    <td class="font-medium">{{ $r->name }} @if ($r->is_default)<x-status-badge color="sky">{{ __('Default') }}</x-status-badge>@endif</td>
+                    <td class="font-medium">{{ $r->name }} @if ($r->isSafe())<x-status-badge color="emerald">{{ __('Safe') }}</x-status-badge>@elseif ($r->is_default)<x-status-badge color="sky">{{ __('Drawer') }}</x-status-badge>@endif</td>
                     <td class="text-end font-semibold">@can('accounting.view')<a href="{{ route('accounting.ledger', ['account' => $r->account_id, 'branch' => $r->branch_id]) }}" class="hover:text-brand-700">{{ money($r->balance) }}</a>@else{{ money($r->balance) }}@endcan</td>
                     <td>@if ($r->open){{ $r->open->user->name }} · <span dir="ltr">{{ $r->open->opened_at->format('Y-m-d H:i') }}</span>@else — @endif</td>
                     <td class="text-end">
-                        @if ($r->open && (auth()->id() === $r->open->user_id || auth()->user()->can('cash.manage')))
+                        @if ($r->isSafe())
+                            {{-- a safe has no cashier shifts --}}
+                        @elseif ($r->open && (auth()->id() === $r->open->user_id || auth()->user()->can('cash.manage')))
                             <button wire:click="startClose({{ $r->open->id }})" class="btn-secondary btn-sm">{{ __('Count & close shift') }}</button>
                         @elseif (! $r->open && ! $myShift)
                             @can('cash.shift')<button wire:click="$set('openRegisterId', {{ $r->id }})" class="btn-secondary btn-sm">{{ __('Open shift') }}</button>@endcan
@@ -123,6 +170,7 @@
             <div class="sm:col-span-2">
                 <label class="form-label">{{ __('Type') }}</label>
                 <select wire:model.live="movement.type" class="form-input">
+                    <option value="collection">{{ __('treasury.collection') }}</option>
                     <option value="transfer">{{ __('treasury.transfer') }}</option>
                     <option value="deposit">{{ __('treasury.deposit') }}</option>
                     <option value="withdrawal">{{ __('treasury.withdrawal') }}</option>
@@ -149,7 +197,7 @@
                     @error('to') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
             @endif
-            @if ($movement['type'] !== 'transfer')
+            @if (! in_array($movement['type'], ['transfer', 'collection'], true))
                 <div class="sm:col-span-2">
                     <label class="form-label">{{ $movement['type'] === 'deposit' ? __('Source of funds (counter account)') : __('Purpose (counter account)') }}</label>
                     <select wire:model="movement.counter_account_id" class="form-input">

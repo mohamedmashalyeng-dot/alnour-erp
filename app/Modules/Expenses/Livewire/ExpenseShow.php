@@ -20,6 +20,8 @@ class ExpenseShow extends Component
 
     public string $rejectReason = '';
 
+    public string $voidReason = '';
+
     public $upload;
 
     public function mount(Expense $expense, BranchAccess $access): void
@@ -53,6 +55,14 @@ class ExpenseShow extends Component
         $this->dispatch('toast', message: __('Expense rejected.'));
     }
 
+    public function void(ExpenseService $s): void
+    {
+        $this->validate(['voidReason' => ['required', 'string', 'max:255']]);
+        $s->void($this->expense(), $this->voidReason);
+        $this->voidReason = '';
+        $this->dispatch('toast', message: __('Expense voided.'));
+    }
+
     public function attach(ExpenseService $s): void
     {
         $this->validate(['upload' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:5120']]);
@@ -74,6 +84,7 @@ class ExpenseShow extends Component
             'e' => $expense,
             'entry' => JournalEntry::where(['source_type' => 'expense', 'source_id' => $expense->id])->first(),
             'canEdit' => $user->can('expenses.create') && in_array($expense->status, ['draft', 'rejected'], true),
+            'canVoid' => $user->can('expenses.approve') && $expense->status === 'approved',
             'canApprove' => $user->can('expenses.approve') && $expense->status === 'submitted' && ($expense->created_by !== $user->id || $user->isSuperAdmin()),
         ])->title(__('Expense').' '.$expense->number);
     }

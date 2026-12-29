@@ -10,11 +10,20 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CashRegister extends Model
 {
-    protected $fillable = ['branch_id', 'name', 'account_id', 'is_default', 'is_active'];
+    public const DRAWER = 'drawer';
+
+    public const SAFE = 'safe';
+
+    protected $fillable = ['branch_id', 'name', 'kind', 'account_id', 'is_default', 'is_active'];
 
     protected function casts(): array
     {
         return ['is_default' => 'boolean', 'is_active' => 'boolean'];
+    }
+
+    public function isSafe(): bool
+    {
+        return $this->kind === self::SAFE;
     }
 
     public function branch(): BelongsTo

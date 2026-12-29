@@ -10,8 +10,11 @@ use App\Modules\Customers\Models\Customer;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Optical\Models\Prescription;
 use App\Modules\Payments\Enums\PaymentMethod;
+use App\Modules\Sales\Livewire\Concerns\LoadsCustomerPanel;
+use App\Modules\Sales\Livewire\Concerns\WithCustomItems;
 use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Services\SaleService;
+use App\Modules\Sales\Support\CustomItem;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -27,6 +30,8 @@ use Livewire\Component;
 #[Layout('layouts.app')]
 class QuickSale extends Component
 {
+    use LoadsCustomerPanel, WithCustomItems;
+
     /** Idempotency key of the sale being built; regenerated for every new sale. */
     #[Locked]
     public string $uuid = '';
@@ -34,7 +39,7 @@ class QuickSale extends Component
     #[Locked]
     public ?int $branchId = null;
 
-    /** @var array<string, array{product_id:int, name:string, sku:string, price:int, qty:int, track:bool}> */
+    /** @var array<string, array{product_id:int, name:string, sku:string, price:int, qty:int, track:bool, custom?:bool}> Free lines have keys c1, c2, ... */
     public array $cart = [];
 
     public string $scan = '';
@@ -75,7 +80,7 @@ class QuickSale extends Component
             return;
         }
         $this->resetErrorBag();
-        $product = Product::query()->where('is_active', true)
+        $product = Product::query()->where('is_active', true)->where('sku', '!=', CustomItem::SKU)
             ->where(fn ($q) => $q->where('barcode', $code)->orWhere('sku', $code)->orWhere('qr_code', $code))
             ->first();
         if (! $product) {
@@ -97,6 +102,21 @@ class QuickSale extends Component
             ];
         }
         $this->dispatch('pos-beep', ok: true);
+    }
+
+    /** The "+" button: a free line with any description and price. */
+    public function addCustomItem(): void
+    {
+        $this->authorize('sales.create');
+        $item = $this->readCustomItem();
+        $this->lastSaleId = null;
+        $this->cart[$this->nextCustomKey()] = [
+            'product_id' => $this->customProductId(), 'name' => $item['name'], 'sku' => '',
+            'price' => $item['price'], 'qty' => 1, 'track' => false, 'custom' => true,
+        ];
+        $this->custom = ['name' => '', 'price' => ''];
+        $this->showCustom = false;
+        $this->resetErrorBag();
     }
 
     public function increment(string $key): void
@@ -140,6 +160,8 @@ class QuickSale extends Component
     public function newSale(): void
     {
         $this->cart = [];
+        $this->showCustom = false;
+        $this->custom = ['name' => '', 'price' => ''];
         $this->name = $this->phone = $this->notes = '';
         $this->method = 'cash';
         $this->prescriptionId = null;
@@ -185,7 +207,9 @@ class QuickSale extends Component
             'deliver_later' => $this->deliverLater,
             'delivery_due_on' => $this->deliverLater && $this->deliveryDueOn !== '' ? $this->deliveryDueOn : null,
             'notes' => trim($this->notes) !== '' ? trim($this->notes) : null,
-            'items' => array_map(fn ($l) => ['product_id' => (int) $l['product_id'], 'quantity' => (int) $l['qty'], 'discount' => 0], array_values($this->cart)),
+            'items' => array_map(fn ($l) => ! empty($l['custom'])
+                ? ['custom_name' => $l['name'], 'unit_price' => (int) $l['price'], 'quantity' => (int) $l['qty'], 'discount' => 0]
+                : ['product_id' => (int) $l['product_id'], 'quantity' => (int) $l['qty'], 'discount' => 0], array_values($this->cart)),
             'payments' => $total > 0 ? [array_filter([
                 'method' => $this->method,
                 'amount' => $total,
@@ -238,7 +262,10 @@ class QuickSale extends Component
         $ids = array_column($this->cart, 'product_id');
         $existing = $this->customerByPhone();
 
-        return view('livewire.sales.quick-sale', [
+        return view('livewire.sales.quick-sale', $this->customerPanel($existing && auth()->user()->can('customers.view') ? $existing : null) + [
+            'prescriptionId' => $this->prescriptionId,
+            'showExam' => false,
+            'canAddExam' => false,
             'branch' => Branch::find($this->branchId),
             'methods' => self::methods(),
             'totals' => $this->totals(),

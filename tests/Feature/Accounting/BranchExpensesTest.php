@@ -31,10 +31,16 @@ class BranchExpensesTest extends TestCase
     private function expense(Branch $branch, string $category, int $amount, bool $approve = true, string $date = ''): Expense
     {
         $svc = app(ExpenseService::class);
-        $e = $svc->submit($svc->save(['branch_id' => $branch->id, 'expense_category_id' => ExpenseCategory::where('code', $category)->value('id'),
-            'expense_date' => $date ?: today()->toDateString(), 'description' => $category.' '.$branch->code, 'amount' => $amount, 'payment_source' => 'payable']));
+        $e = $svc->save(['branch_id' => $branch->id, 'expense_category_id' => ExpenseCategory::where('code', $category)->value('id'),
+            'expense_date' => $date ?: today()->toDateString(), 'description' => $category.' '.$branch->code, 'amount' => $amount, 'payment_source' => 'payable']);
+        if (! $approve) {
+            // An expense that was still waiting for approval when the approval step was removed (no ledger entry).
+            \App\Modules\Accounting\Models\JournalEntry::where(['source_type' => 'expense', 'source_id' => $e->id])->delete();
+            \Illuminate\Support\Facades\DB::table('expenses')->where('id', $e->id)->update(['status' => 'submitted']);
+            $e->refresh();
+        }
 
-        return $approve ? $svc->approve($e) : $e;
+        return $e;
     }
 
     public function test_the_in_store_expenses_category_exists(): void

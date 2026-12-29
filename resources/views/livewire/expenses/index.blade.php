@@ -16,7 +16,7 @@
             <div class="no-print flex flex-wrap gap-3 border-b border-slate-200 p-3">
                 <select wire:model.live="status" class="form-input max-w-xs">
                     <option value="">{{ __('All statuses') }}</option>
-                    @foreach (['draft', 'submitted', 'approved', 'rejected'] as $s)<option value="{{ $s }}">{{ __('expense.'.$s) }}</option>@endforeach
+                    @foreach (['approved', 'voided', 'draft', 'submitted', 'rejected'] as $s)<option value="{{ $s }}">{{ __('expense.'.$s) }}</option>@endforeach
                 </select>
                 <select wire:model.live="category" class="form-input max-w-xs">
                     <option value="">{{ __('All categories') }}</option>
@@ -35,7 +35,7 @@
                             <td>{{ $e->category->displayName() }}</td>
                             <td class="max-w-xs truncate">{{ $e->description }}</td>
                             <td class="text-end font-semibold">{{ money($e->total) }}</td>
-                            <td><x-status-badge :color="['draft' => 'slate', 'submitted' => 'amber', 'approved' => 'emerald', 'rejected' => 'rose'][$e->status]">{{ __('expense.'.$e->status) }}</x-status-badge></td>
+                            <td><x-status-badge :color="['draft' => 'slate', 'submitted' => 'amber', 'approved' => 'emerald', 'rejected' => 'rose', 'voided' => 'slate'][$e->status]">{{ __('expense.'.$e->status) }}</x-status-badge></td>
                         </tr>
                     @empty
                         <tr><td colspan="7" class="py-10 text-center text-slate-500">{{ __('No expenses found.') }}</td></tr>

@@ -25,7 +25,7 @@ class FeatureSwitchTest extends TestCase
 
     public function test_disabled_features_leave_the_menu_and_their_pages_answer_404(): void
     {
-        $this->disable('finance', 'expenses', 'hr', 'repairs', 'warranties', 'loyalty', 'offline_pos', 'ai_insights');
+        $this->disable('finance', 'cash', 'expenses', 'hr', 'repairs', 'warranties', 'loyalty', 'offline_pos', 'ai_insights');
         Branch::factory()->create();
         $user = $this->actingAsSuperAdmin();
 
@@ -49,6 +49,18 @@ class FeatureSwitchTest extends TestCase
         $this->get(route('optical.prescriptions'))->assertOk();
         $this->get(route('reports.executive', ['branch' => 0]))->assertOk()->assertDontSee(route('reports.insights'));
         $this->get(route('settings.index'))->assertOk();
+    }
+
+    public function test_cash_drawers_and_safes_work_while_the_rest_of_finance_is_switched_off(): void
+    {
+        $this->disable('finance');
+        Branch::factory()->create();
+        $user = $this->actingAsSuperAdmin();
+
+        $routes = collect(Navigation::for($user))->flatMap(fn ($g) => $g['items'])->pluck('route');
+        $this->assertContains('cash.index', $routes);
+        $this->get(route('cash.index'))->assertOk();
+        $this->get(route('accounting.dashboard'))->assertNotFound();
     }
 
     public function test_expenses_work_while_the_rest_of_finance_is_switched_off(): void

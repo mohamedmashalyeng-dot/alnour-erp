@@ -67,7 +67,7 @@ class ExpenseForm extends Component
         }
     }
 
-    public function save(ExpenseService $service, bool $submit = false)
+    public function save(ExpenseService $service)
     {
         $this->validate(['uploads' => ['array', 'max:5'], 'uploads.*' => ['file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:5120']]);
         $payload = [
@@ -91,17 +91,9 @@ class ExpenseForm extends Component
         foreach ($this->uploads as $file) {
             $service->attach($expense, $file);
         }
-        if ($submit) {
-            $service->submit($expense);
-        }
         session()->flash('success', __('Expense :number saved.', ['number' => $expense->number]));
 
         return $this->redirectRoute('expenses.show', $expense);
-    }
-
-    public function saveAndSubmit(ExpenseService $service)
-    {
-        return $this->save($service, true);
     }
 
     private function money(?string $v, string $field): int

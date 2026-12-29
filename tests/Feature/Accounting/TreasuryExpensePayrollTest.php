@@ -146,7 +146,7 @@ class TreasuryExpensePayrollTest extends TestCase
         $this->assertSame(97500, $this->treasury()->reconciledBalance($bank));
     }
 
-    public function test_expense_approval_workflow_and_posting(): void
+    public function test_expense_is_posted_when_saved_and_can_be_voided(): void
     {
         Storage::fake('local');
         $register = $this->fundRegister(50000);
@@ -158,34 +158,42 @@ class TreasuryExpensePayrollTest extends TestCase
             'description' => 'Electricity bill', 'amount' => 20000, 'tax_amount' => 3000, 'payment_source' => 'cash', 'cash_register_id' => $register->id]);
         $svc->attach($expense, UploadedFile::fake()->create('bill.pdf', 100, 'application/pdf'));
         Storage::disk('local')->assertExists($expense->attachments()->first()->path);
-        $svc->submit($expense);
 
-        // Nothing posted before approval, and the creator cannot approve.
-        $this->assertSame(0, JournalEntry::where('source_type', 'expense')->count());
-        try {
-            $svc->approve($expense);
-            $this->fail('Branch manager approved an expense');
-        } catch (AuthorizationException) {
-        }
-
-        $this->actingAsRole('accountant', [$this->branch]);
-        $svc->approve($expense->fresh());
+        // No approval step: the entry exists straight away and the cash has left the register.
+        $this->assertSame('approved', $expense->fresh()->status);
+        $this->assertSame(1, JournalEntry::where('source_type', 'expense')->count());
         $pl = app(FinancialReports::class)->incomeStatement([$this->branch->id], today()->toDateString(), today()->toDateString());
         $this->assertSame(20000, $pl['total_expenses']);
         $this->assertSame(27000, $this->treasury()->balance($register->account_id));
         $this->assertSame(3000, app(FinancialReports::class)->sumAccounts([app(AccountResolver::class)->id('vat.input')], [$this->branch->id], null, null));
 
+        // A posted expense is frozen; the manager cannot void it, an accountant can (reversal, record kept).
+        try {
+            $svc->void($expense, 'entered twice');
+            $this->fail('Branch manager voided an expense');
+        } catch (AuthorizationException) {
+        }
+        $this->actingAsRole('accountant', [$this->branch]);
+        $svc->void($expense->fresh(), 'entered twice');
+        $this->assertSame('voided', $expense->fresh()->status);
+        $this->assertSame(50000, $this->treasury()->balance($register->account_id));
+        $this->assertSame(0, app(FinancialReports::class)->incomeStatement([$this->branch->id], today()->toDateString(), today()->toDateString())['total_expenses']);
+
         $this->expectException(\LogicException::class);
-        $expense->fresh()->update(['amount' => 1]);
+        $expense->fresh()->update(['description' => 'changed']);
     }
 
-    public function test_approver_cannot_approve_own_expense_and_rejected_is_not_posted(): void
+    public function test_legacy_submitted_expense_keeps_the_approval_rules(): void
     {
         $this->actingAsRole('accountant', [$this->branch]);
         $svc = app(ExpenseService::class);
         $category = ExpenseCategory::where('code', 'RENT')->firstOrFail();
-        $e = $svc->submit($svc->save(['branch_id' => $this->branch->id, 'expense_category_id' => $category->id, 'expense_date' => today()->toDateString(),
-            'description' => 'Rent', 'amount' => 500000, 'payment_source' => 'payable']));
+        $e = $svc->save(['branch_id' => $this->branch->id, 'expense_category_id' => $category->id, 'expense_date' => today()->toDateString(),
+            'description' => 'Rent', 'amount' => 500000, 'payment_source' => 'payable']);
+        // an expense that was waiting for approval before the step was removed
+        JournalEntry::where('source_type', 'expense')->delete();
+        \Illuminate\Support\Facades\DB::table('expenses')->where('id', $e->id)->update(['status' => 'submitted']);
+        $e->refresh();
 
         try {
             $svc->approve($e);
@@ -197,7 +205,6 @@ class TreasuryExpensePayrollTest extends TestCase
         $this->assertSame('rejected', $e->fresh()->status);
         $this->assertSame(0, JournalEntry::where('source_type', 'expense')->count());
     }
-
     public function test_cashier_cannot_create_expenses(): void
     {
         $this->actingAsRole('cashier', [$this->branch]);

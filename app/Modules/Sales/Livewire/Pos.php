@@ -13,11 +13,14 @@ use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Optical\Models\Prescription;
 use App\Modules\Optical\Services\LoyaltyService;
 use App\Modules\Payments\Enums\PaymentMethod;
+use App\Modules\Sales\Livewire\Concerns\WithCustomerPanel;
+use App\Modules\Sales\Livewire\Concerns\WithCustomItems;
 use App\Modules\Sales\Enums\SaleReturnStatus;
 use App\Modules\Sales\Enums\SaleStatus;
 use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Models\SaleReturn;
 use App\Modules\Sales\Services\SaleService;
+use App\Modules\Sales\Support\CustomItem;
 use App\Modules\Treasury\Services\TreasuryService;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -34,13 +37,15 @@ use Livewire\Component;
 #[Layout('layouts.app')]
 class Pos extends Component
 {
+    use WithCustomerPanel, WithCustomItems;
+
     /** Idempotency key of the sale being built. Regenerated after each completed sale. */
     #[Locked]
     public string $uuid = '';
 
     public ?int $branchId = null;
 
-    /** @var array<int, array{product_id:int, name:string, sku:string, price:int, qty:int, discount:string, track:bool}> */
+    /** @var array<string, array{product_id:int, name:string, sku:string, price:int, qty:int, discount:string, track:bool, custom?:bool}> Free lines have keys c1, c2, ... */
     public array $cart = [];
 
     public string $scan = '';
@@ -51,7 +56,7 @@ class Pos extends Component
 
     public string $customerSearch = '';
 
-    public array $newCustomer = ['name' => '', 'phone' => ''];
+    public array $newCustomer = ['name' => '', 'phone' => '', 'email' => '', 'address' => ''];
 
     public bool $showNewCustomer = false;
 
@@ -100,7 +105,7 @@ class Pos extends Component
         if ($code === '') {
             return;
         }
-        $product = Product::query()->where('is_active', true)
+        $product = Product::query()->where('is_active', true)->where('sku', '!=', CustomItem::SKU)
             ->where(fn ($q) => $q->where('barcode', $code)->orWhere('sku', $code)->orWhere('qr_code', $code))
             ->first();
         if (! $product) {
@@ -113,7 +118,7 @@ class Pos extends Component
 
     public function addProduct(int $id): void
     {
-        $this->addToCart(Product::where('is_active', true)->findOrFail($id));
+        $this->addToCart(Product::where('is_active', true)->where('sku', '!=', CustomItem::SKU)->findOrFail($id));
         $this->search = '';
     }
 
@@ -179,8 +184,31 @@ class Pos extends Component
         $this->deliverLater = false;
         $this->deliveryDueOn = '';
         $this->notes = '';
+        $this->showCustom = false;
+        $this->custom = ['name' => '', 'price' => ''];
+        $this->showExam = false;
         $this->resetErrorBag();
         $this->uuid = (string) Str::uuid();
+    }
+
+    /** The "+" button: add a free line (any description, any price) to the cart. */
+    public function addCustomItem(): void
+    {
+        $this->authorize('sales.create');
+        $item = $this->readCustomItem();
+        $this->cart[$this->nextCustomKey()] = [
+            'product_id' => $this->customProductId(),
+            'name' => $item['name'],
+            'sku' => '',
+            'price' => $item['price'],
+            'qty' => 1,
+            'discount' => '',
+            'track' => false,
+            'custom' => true,
+        ];
+        $this->custom = ['name' => '', 'price' => ''];
+        $this->showCustom = false;
+        $this->resetErrorBag();
     }
 
     // ---------------------------------------------------------------- customer
@@ -205,6 +233,7 @@ class Pos extends Component
         $this->customerId = null;
         $this->redeemPoints = '';
         $this->prescriptionId = null;
+        $this->showExam = false;
     }
 
     public function createCustomer(): void
@@ -213,10 +242,14 @@ class Pos extends Component
         $data = $this->validate([
             'newCustomer.name' => ['required', 'string', 'max:255'],
             'newCustomer.phone' => ['required', 'string', 'max:32', 'unique:customers,phone'],
+            'newCustomer.email' => ['nullable', 'email', 'max:255'],
+            'newCustomer.address' => ['nullable', 'string', 'max:500'],
         ])['newCustomer'];
+        $data['email'] = $data['email'] ?: null;
+        $data['address'] = $data['address'] ?: null;
         $customer = Customer::create($data + ['branch_id' => $this->branchId, 'created_by' => auth()->id()]);
         $this->customerId = $customer->id;
-        $this->newCustomer = ['name' => '', 'phone' => ''];
+        $this->newCustomer = ['name' => '', 'phone' => '', 'email' => '', 'address' => ''];
         $this->showNewCustomer = false;
     }
 
@@ -319,6 +352,14 @@ class Pos extends Component
         $this->customerId = $sale->customer_id;
         $this->notes = (string) $sale->notes;
         foreach ($sale->items as $item) {
+            if ($item->product->sku === CustomItem::SKU) {
+                $this->cart[$this->nextCustomKey()] = [
+                    'product_id' => $item->product_id, 'name' => $item->product_name, 'sku' => '', 'price' => $item->unit_price, 'qty' => $item->quantity,
+                    'discount' => $item->discount_amount ? Money::toDecimal($item->discount_amount) : '', 'track' => false, 'custom' => true,
+                ];
+
+                continue;
+            }
             $this->cart[(string) $item->product_id] = [
                 'product_id' => $item->product_id, 'name' => $item->product->displayName(), 'sku' => $item->sku,
                 'price' => $item->product->selling_price, 'qty' => $item->quantity,
@@ -331,7 +372,10 @@ class Pos extends Component
     {
         $items = [];
         foreach ($this->cart as $key => $line) {
-            $items[] = ['product_id' => (int) $line['product_id'], 'quantity' => (int) $line['qty'], 'discount' => $this->parseMoney($line['discount'], "cart.$key.discount")];
+            $discount = $this->parseMoney($line['discount'], "cart.$key.discount");
+            $items[] = ! empty($line['custom'])
+                ? ['custom_name' => $line['name'], 'unit_price' => (int) $line['price'], 'quantity' => (int) $line['qty'], 'discount' => $discount]
+                : ['product_id' => (int) $line['product_id'], 'quantity' => (int) $line['qty'], 'discount' => $discount];
         }
         $payments = [];
         if ($withPayments) {
@@ -418,7 +462,7 @@ class Pos extends Component
     {
         $results = collect();
         if (mb_strlen(trim($this->search)) >= 1) {
-            $results = Product::query()->where('is_active', true)->search($this->search)
+            $results = Product::query()->where('is_active', true)->where('sku', '!=', CustomItem::SKU)->search($this->search)
                 ->orderBy('name')->limit(12)->get(['id', 'name', 'name_en', 'sku', 'barcode', 'selling_price', 'track_stock']);
         }
         $stockIds = array_merge($results->pluck('id')->all(), array_column($this->cart, 'product_id'));
@@ -443,19 +487,22 @@ class Pos extends Component
             }
         }
 
-        return view('livewire.sales.pos', [
+        $customerRecord = $this->customerId ? Customer::find($this->customerId) : null;
+
+        return view('livewire.sales.pos', $this->customerPanel($customerRecord) + [
             'branches' => $access->allowedBranches(),
             'methods' => self::methods(),
             'results' => $results,
             'stock' => $stock,
             'customers' => $customers,
-            'customer' => $this->customerId ? Customer::find($this->customerId) : null,
+            'customer' => $customerRecord,
             'loyaltyEnabled' => app(LoyaltyService::class)->enabled(),
             'customerPrescriptions' => $this->customerId && auth()->user()->can('prescriptions.view')
                 ? Prescription::where('customer_id', $this->customerId)->where('status', 'active')
                     ->where('expires_on', '>=', today()->toDateString())->latest('examined_on')->get(['id', 'number', 'examined_on', 'type'])
                 : collect(),
             'totals' => $totals,
+            'canAddExam' => auth()->user()->can('prescriptions.manage') && $this->customerId,
             'paid' => $paid,
             'remaining' => $totals['total'] - $paid,
             'change' => $cashTendered > $cashAmount ? $cashTendered - $cashAmount : 0,

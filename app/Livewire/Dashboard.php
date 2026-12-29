@@ -3,6 +3,15 @@
 namespace App\Livewire;
 
 use App\Modules\Branches\Services\BranchAccess;
+use App\Modules\Core\Support\Features;
+use App\Modules\Core\Support\Money;
+use App\Modules\Expenses\Models\Expense;
+use App\Modules\Expenses\Models\ExpenseCategory;
+use App\Modules\Expenses\Services\ExpenseService;
+use App\Modules\Treasury\Services\TreasuryService;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Inventory\Enums\TransferStatus;
 use App\Modules\Inventory\Models\Inventory;
@@ -19,11 +28,64 @@ use Livewire\Component;
 #[Title('Dashboard')]
 class Dashboard extends Component
 {
+    /** Quick expense typed on the dashboard (always today, from the branch drawer or a wallet). */
+    public array $expense = ['expense_category_id' => '', 'description' => '', 'amount' => '', 'payment_source' => 'cash'];
+
+    #[Locked]
+    public string $expenseUuid = '';
+
     public function mount(): void
     {
         $this->authorize('dashboard.view');
+        $this->expenseUuid = (string) Str::uuid();
     }
 
+    /** Save an expense for the current branch. It is posted straight away (no approval step). */
+    public function saveExpense(ExpenseService $service, BranchAccess $access, TreasuryService $treasury): void
+    {
+        $this->authorize('expenses.create');
+        abort_unless(Features::enabled('expenses'), 404);
+        $branchId = $access->currentOperational();
+        if (! $branchId) {
+            throw ValidationException::withMessages(['expense.amount' => __('No branch assigned.')]);
+        }
+        $this->validate([
+            'expense.expense_category_id' => ['required', 'integer'],
+            'expense.description' => ['required', 'string', 'max:255'],
+            'expense.amount' => ['required', 'string', 'max:20'],
+            'expense.payment_source' => ['required', 'in:cash,instapay,vodafone_cash'],
+        ]);
+        $amount = trim($this->expense['amount']);
+        if (! Money::isValid($amount) || Money::parse($amount) <= 0) {
+            throw ValidationException::withMessages(['expense.amount' => __('Invalid amount.')]);
+        }
+        try {
+            $saved = $service->save([
+                'branch_id' => $branchId,
+                'expense_category_id' => (int) $this->expense['expense_category_id'],
+                'expense_date' => today()->toDateString(),
+                'description' => $this->expense['description'],
+                'amount' => Money::parse($amount),
+                'payment_source' => $this->expense['payment_source'],
+                'cash_register_id' => $this->expense['payment_source'] === 'cash' ? $treasury->defaultRegister($branchId)->id : null,
+                'uuid' => $this->expenseUuid,
+            ]);
+        } catch (ValidationException $e) {
+            throw ValidationException::withMessages(collect($e->errors())->mapWithKeys(fn ($m, $k) => ['expense.'.$k => $m])->all());
+        }
+        $this->expense = ['expense_category_id' => '', 'description' => '', 'amount' => '', 'payment_source' => 'cash'];
+        $this->expenseUuid = (string) Str::uuid();
+        $this->dispatch('toast', message: __('Expense :number saved.', ['number' => $saved->number]));
+    }
+
+    /** Collect the whole drawer of a branch into its safe. */
+    public function collectDrawer(int $branchId, TreasuryService $treasury): void
+    {
+        $this->authorize('cash.manage');
+        abort_unless(Features::enabled('cash'), 404);
+        $movement = $treasury->collect($branchId);
+        $this->dispatch('toast', message: __('Collected :amount into the branch safe.', ['amount' => money($movement->amount)]));
+    }
     public function render(BranchAccess $branches)
     {
         $current = $branches->current();
@@ -73,6 +135,27 @@ class Dashboard extends Component
                 ->whereIn('branch_id', $ids)->latest('id')->limit(8)->get()
             : collect();
 
-        return view('livewire.dashboard', compact('stats', 'byBranch', 'lowStock', 'recent', 'sales', 'deliveries'));
+        // Cash in the drawer today (carried over from yesterday unless collected) and the branch safe.
+        $drawers = [];
+        if (Features::enabled('cash') && $user->canany(['cash.view', 'cash.manage', 'cash.shift'])) {
+            $treasury = app(TreasuryService::class);
+            foreach ($branches->allowedBranches() as $b) {
+                if (in_array($b->id, $ids, true)) {
+                    $drawers[$b->id] = ['branch' => $b] + $treasury->drawerPosition($b->id);
+                }
+            }
+        }
+
+        $expenseForm = null;
+        $expenseBranch = $branches->currentOperational();
+        if (Features::enabled('expenses') && $user->can('expenses.create') && $expenseBranch) {
+            $expenseForm = [
+                'branch' => $branches->allowedBranches()->firstWhere('id', $expenseBranch),
+                'categories' => ExpenseCategory::where('is_active', true)->orderBy('name')->get(),
+                'today' => (int) Expense::where('branch_id', $expenseBranch)->where('status', 'approved')->whereDate('expense_date', today())->sum('total'),
+            ];
+        }
+
+        return view('livewire.dashboard', compact('stats', 'byBranch', 'lowStock', 'recent', 'sales', 'deliveries', 'drawers', 'expenseForm'));
     }
 }
